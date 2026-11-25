@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.ScoreExport do
+defmodule DrawMusicWeb.Score.Export do
   @moduledoc """
   A version as a standalone SVG document for printing or sharing: page
   layout, black on white, with the title and credits above the music and
@@ -17,7 +17,7 @@ defmodule DrawMusicWeb.ScoreExport do
   alias DrawMusic.Music.Context
   alias Phoenix.HTML.Safe
 
-  @font_path Path.expand("../../priv/static/fonts/Bravura.woff2", __DIR__)
+  @font_path Path.expand("../../../priv/static/fonts/Bravura.woff2", __DIR__)
   @external_resource @font_path
   # HEEx does not interpolate inside <style>, so the whole element is
   # injected as markup. Its only content is our own font.

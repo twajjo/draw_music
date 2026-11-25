@@ -2,14 +2,15 @@ defmodule DrawMusicWeb.ExportController do
   use DrawMusicWeb, :controller
 
   alias DrawMusic.MidiCodec
-  alias DrawMusicWeb.{ScoreExport, VersionLookup}
+  alias DrawMusicWeb.Score.Export
+  alias DrawMusicWeb.VersionLookup
 
   @doc "Downloads a version as a Standard MIDI File (it re-imports exactly)."
   @spec mid(Plug.Conn.t(), map()) :: Plug.Conn.t()
   def mid(conn, params) do
     version = VersionLookup.fetch!(conn.assigns.current_scope, params)
     {:ok, midi} = MidiCodec.export(version)
-    download(conn, "audio/midi", ScoreExport.filename(version, "mid"), midi)
+    download(conn, "audio/midi", Export.filename(version, "mid"), midi)
   end
 
   @doc "Downloads a version's score as a print-ready SVG."
@@ -20,8 +21,8 @@ defmodule DrawMusicWeb.ExportController do
     download(
       conn,
       "image/svg+xml",
-      ScoreExport.filename(version, "svg"),
-      ScoreExport.svg(version)
+      Export.filename(version, "svg"),
+      Export.svg(version)
     )
   end
 

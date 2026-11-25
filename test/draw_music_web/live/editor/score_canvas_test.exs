@@ -6,8 +6,9 @@ defmodule DrawMusicWeb.Editor.ScoreCanvasTest do
 
   alias DrawMusic.Engraving.Layout
   alias DrawMusic.Music.{Context, Score, Session}
-  alias DrawMusicWeb.{Armed, ComponentHostLive, EditorGeometry, ScoreSvg}
+  alias DrawMusicWeb.{Armed, ComponentHostLive, EditorGeometry}
   alias DrawMusicWeb.Editor.ScoreCanvas
+  alias DrawMusicWeb.Score.Svg
 
   setup :register_and_log_in_user
 
@@ -157,7 +158,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvasTest do
         %{
           session: session,
           engraved: engraved,
-          pieces: ScoreSvg.pieces(engraved, :page),
+          pieces: Svg.pieces(engraved, :page),
           geometry_json: Jason.encode!(EditorGeometry.encode(engraved, ctx)),
           armed: nil,
           insert?: true,

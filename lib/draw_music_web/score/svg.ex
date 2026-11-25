@@ -1,8 +1,8 @@
-defmodule DrawMusicWeb.ScoreSvg do
+defmodule DrawMusicWeb.Score.Svg do
   @moduledoc """
   Writes an engraved score (see `DrawMusic.Engraving.Layout`) as SVG
   iodata, item by item, and cuts it into the pieces the editor draws
-  (`DrawMusicWeb.ScorePiece`).
+  (`DrawMusicWeb.Score.Piece`).
 
   A long score has tens of thousands of items, so they're written straight
   to iodata rather than through a HEEx component each. Glyphs are Bravura
@@ -11,7 +11,8 @@ defmodule DrawMusicWeb.ScoreSvg do
   """
 
   alias DrawMusic.Engraving.{Beam, Brace, Engraved, Glyph, Line, Smufl, System, TempoMark, Tie}
-  alias DrawMusicWeb.{ReadingAid, ScorePiece}
+  alias DrawMusicWeb.ReadingAid
+  alias DrawMusicWeb.Score.Piece
 
   # SMuFL fonts are scaled so that one em is four staff spaces.
   @font_size 4
@@ -44,8 +45,8 @@ defmodule DrawMusicWeb.ScoreSvg do
   def padding, do: @padding
 
   @doc "A piece's `<svg>`, sized at `space` pixels per staff space in Strip layout."
-  @spec piece(ScorePiece.t(), pos_integer()) :: iodata()
-  def piece(%ScorePiece{} = piece, space) do
+  @spec piece(Piece.t(), pos_integer()) :: iodata()
+  def piece(%Piece{} = piece, space) do
     width = piece.x1 - piece.x0
     height = piece.y1 - piece.y0
     range = if piece.whole?, do: :all, else: {piece.x0, piece.x1}
@@ -66,10 +67,10 @@ defmodule DrawMusicWeb.ScoreSvg do
   runs of #{@strip_bars} bars of the one system in Strip layout. Nothing is
   selected in them yet (`select/2`).
   """
-  @spec pieces(Engraved.t(), :page | :strip) :: [ScorePiece.t()]
+  @spec pieces(Engraved.t(), :page | :strip) :: [Piece.t()]
   def pieces(%Engraved{systems: systems} = engraved, :page) do
     for system <- systems do
-      %ScorePiece{
+      %Piece{
         id: "system-#{system.index}",
         x0: -@padding,
         x1: engraved.width + @padding,
@@ -95,7 +96,7 @@ defmodule DrawMusicWeb.ScoreSvg do
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
 
     for {{x0, x1}, index} <- runs do
-      %ScorePiece{
+      %Piece{
         id: "strip-#{index}",
         x0: x0,
         x1: x1,
@@ -111,7 +112,7 @@ defmodule DrawMusicWeb.ScoreSvg do
   def pieces(%Engraved{} = engraved, _layout), do: pieces(engraved, :page)
 
   @doc "Marks which of each piece's notes, rests and tempo marks are in `selection`."
-  @spec select([ScorePiece.t()], MapSet.t()) :: [ScorePiece.t()]
+  @spec select([Piece.t()], MapSet.t()) :: [Piece.t()]
   def select(pieces, selection), do: Enum.map(pieces, &select_in(&1, selection))
 
   @doc "Whole systems as SVG groups (`<g>`), in staff-space units."
@@ -304,7 +305,7 @@ defmodule DrawMusicWeb.ScoreSvg do
     end
   end
 
-  defp select_in(%ScorePiece{} = piece, selection) do
+  defp select_in(%Piece{} = piece, selection) do
     selected =
       for {_index, _y, items} <- piece.groups,
           item <- items,

@@ -1,7 +1,7 @@
 defmodule DrawMusicWeb.ScoreComponents do
   @moduledoc """
   Draws an engraved score (see `DrawMusic.Engraving.Layout`) as SVG, from
-  the iodata `DrawMusicWeb.ScoreSvg` writes.
+  the iodata `DrawMusicWeb.Score.Svg` writes.
 
   Everything is painted in the current color: on screen the score's `color`
   is the `--score-ink` CSS variable, which follows the light/dark theme;
@@ -16,7 +16,7 @@ defmodule DrawMusicWeb.ScoreComponents do
   @debug_heex_annotations false
   @debug_attributes false
 
-  alias DrawMusicWeb.{ScorePiece, ScoreSvg}
+  alias DrawMusicWeb.Score.{Piece, Svg}
 
   # Page layout width in staff spaces: about A4's printable width at a
   # 1.75 mm staff space.
@@ -24,7 +24,7 @@ defmodule DrawMusicWeb.ScoreComponents do
 
   @doc "Space left of the first system in the score's viewBox, in staff spaces."
   @spec padding() :: number()
-  def padding, do: ScoreSvg.padding()
+  def padding, do: Svg.padding()
 
   @doc "System width for page layout, in staff spaces."
   @spec page_width() :: number()
@@ -36,7 +36,7 @@ defmodule DrawMusicWeb.ScoreComponents do
   def layout_width(:strip), do: :infinity
 
   @doc """
-  The score as the editor draws it: its pieces (`ScoreSvg.pieces/3`), each
+  The score as the editor draws it: its pieces (`Svg.pieces/3`), each
   its own `<svg>`, stacked down the page (Page) or along it (Strip). The
   browser skips drawing the pieces out of view, and LiveView resends only
   the pieces that change. `data-view-box` is the whole score's viewBox.
@@ -49,7 +49,7 @@ defmodule DrawMusicWeb.ScoreComponents do
 
   @spec score(map()) :: Phoenix.LiveView.Rendered.t()
   def score(assigns) do
-    padding = ScoreSvg.padding()
+    padding = Svg.padding()
 
     assigns =
       assign(assigns,
@@ -71,7 +71,7 @@ defmodule DrawMusicWeb.ScoreComponents do
         class="score-piece"
         style={piece_style(piece, @space)}
       >
-        {Phoenix.HTML.raw(ScoreSvg.piece(piece, @space))}
+        {Phoenix.HTML.raw(Svg.piece(piece, @space))}
       </div>
     </div>
     """
@@ -87,17 +87,17 @@ defmodule DrawMusicWeb.ScoreComponents do
   @spec systems(map()) :: Phoenix.LiveView.Rendered.t()
   def systems(assigns) do
     ~H"""
-    {Phoenix.HTML.raw(ScoreSvg.systems(@layout.systems, @selection))}
+    {Phoenix.HTML.raw(Svg.systems(@layout.systems, @selection))}
     """
   end
 
   # A piece keeps its size while the browser skips drawing it: Page pieces
   # by their shape at the column's width, Strip pieces in pixels.
-  defp piece_style(%ScorePiece{whole?: true} = piece, _space) do
+  defp piece_style(%Piece{whole?: true} = piece, _space) do
     "aspect-ratio: #{piece.x1 - piece.x0} / #{piece.y1 - piece.y0}"
   end
 
-  defp piece_style(%ScorePiece{} = piece, space) do
+  defp piece_style(%Piece{} = piece, space) do
     "width: #{(piece.x1 - piece.x0) * space}px; height: #{(piece.y1 - piece.y0) * space}px"
   end
 end

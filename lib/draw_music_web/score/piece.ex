@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.ScorePiece do
+defmodule DrawMusicWeb.Score.Piece do
   @moduledoc """
   One piece of the score as the editor draws it: its own `<svg>`, showing
   the rectangle `x0..x1` × `y0..y1` of the page (staff spaces). Page layout

@@ -19,7 +19,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
     * `:session`: the `DrawMusic.Music.Session` (score, context, selection
       and clipboard).
     * `:engraved`: the laid-out score; `:pieces`: it drawn
-      (`DrawMusicWeb.ScoreSvg.pieces/2`); `:geometry_json`: where things
+      (`DrawMusicWeb.Score.Svg.pieces/2`); `:geometry_json`: where things
       are, for the hook (`DrawMusicWeb.EditorGeometry.encode/2`).
     * `:armed`, `:insert?`: the palette's state.
     * `:editor_mode`: `:edit` or `:play`.
@@ -58,12 +58,11 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
     EditorGeometry,
     EditorPalette,
     EditorPlacement,
-    PlaybackPayload,
-    ScoreSvg,
     TempoTarget
   }
 
   alias DrawMusicWeb.Editor.{Intent, Messages}
+  alias DrawMusicWeb.Score.{PlaybackPayload, Svg}
 
   # Edit mode's events; Play mode ignores them.
   @edit_events ~w(add_measure cut delete delete_measure drop edit_tempo insert_measure move
@@ -322,7 +321,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
         <.score
           id="score"
           layout={@engraved}
-          pieces={ScoreSvg.select(@pieces, @session.selection)}
+          pieces={Svg.select(@pieces, @session.selection)}
           strip?={@layout == :strip}
         />
         <%!-- The hook draws the cursor glyph and previews here. --%>

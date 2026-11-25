@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.PlaybackPayload do
+defmodule DrawMusicWeb.Score.PlaybackPayload do
   @moduledoc """
   What the editor sends the browser hook to play (the `play` event): the
   sounds, timed from the start of the span, how long the span lasts in

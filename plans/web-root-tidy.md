@@ -53,6 +53,12 @@ A new DrawMusic-specific web module goes into the folder for its subject
 
 ## Status
 
-- **PR 1, `help/` (in review):** `Help.Shortcut`, `Help.Shortcuts` (and its
+- **PR 1, `help/` (done, #86):** `Help.Shortcut`, `Help.Shortcuts` (and its
   three area modules) and `Help.Credit`; the shortcuts test moved to
   `test/draw_music_web/help/`. Test files follow their modules' folders.
+- **PR 2, `score/` (in review):** `Score.Svg`, `Score.Export`,
+  `Score.Piece`, `Score.PlaybackPayload`, `Score.InstrumentSource`; their
+  tests moved to `test/draw_music_web/score/`. Files alias each moved
+  module by its last name (`alias DrawMusicWeb.Score.Svg`), never the
+  namespace: `Score` alone is the music score (`DrawMusic.Music.Score`)
+  across the editor. `Score.Export`'s font path gained a `../`.

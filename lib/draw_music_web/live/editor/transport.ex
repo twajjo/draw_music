@@ -52,7 +52,8 @@ defmodule DrawMusicWeb.Editor.Transport do
   alias DrawMusic.Engraving.Engraved
   alias DrawMusic.Music.{Playback, PlayRange, Session, TempoMap}
   alias DrawMusicWeb.Editor.Intent
-  alias DrawMusicWeb.{InstrumentSource, LibraryComponents, PlaybackPayload}
+  alias DrawMusicWeb.LibraryComponents
+  alias DrawMusicWeb.Score.{InstrumentSource, PlaybackPayload}
 
   # The controls' events; Edit mode (the controls gone, their keys off)
   # ignores a stray one. The hook's reports (`playback_state`,
