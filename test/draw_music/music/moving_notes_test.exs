@@ -5,7 +5,7 @@ defmodule DrawMusic.Music.MovingNotesTest do
 
   alias DrawMusic.Engraving.Staff
   alias DrawMusic.Music.{Context, Duration, Editing, Score, StaffCrossing}
-  alias DrawMusicWeb.EditorCommands
+  alias DrawMusicWeb.EditorSupport.Commands
 
   @ctx %Context{}
   @bar 3840
@@ -55,10 +55,10 @@ defmodule DrawMusic.Music.MovingNotesTest do
       {score, id} =
         note!(Score.new(), @ctx, 0, "Ab4", %{staff: :treble, offset: 0, value: :quarter})
 
-      {:ok, kept, [^id]} = EditorCommands.drop_on_staff(id, :treble, 34, nil).(score, @ctx)
+      {:ok, kept, [^id]} = Commands.drop_on_staff(id, :treble, 34, nil).(score, @ctx)
       assert notes(kept) == [{0, 0, "B♭4", :quarter, 0}]
 
-      {:ok, sharp, [^id]} = EditorCommands.drop_on_staff(id, :treble, 34, 1).(score, @ctx)
+      {:ok, sharp, [^id]} = Commands.drop_on_staff(id, :treble, 34, 1).(score, @ctx)
       assert notes(sharp) == [{0, 0, "B♯4", :quarter, 0}]
     end
   end

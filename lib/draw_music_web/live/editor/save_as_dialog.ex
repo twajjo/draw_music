@@ -2,7 +2,7 @@ defmodule DrawMusicWeb.Editor.SaveAsDialog do
   @moduledoc """
   Saves the score as a new composition. It asks for the composition's name
   and credits, starting from the current one's credits and notes (see
-  `DrawMusicWeb.EditorSaving.save_as_start/2`).
+  `DrawMusicWeb.EditorSupport.Saving.save_as_start/2`).
 
   A standalone LiveComponent: it owns its form, creates the composition
   itself and tells the editor the result through `DrawMusicWeb.Editor.Intent`.
@@ -15,7 +15,7 @@ defmodule DrawMusicWeb.Editor.SaveAsDialog do
     * `:version`: the `DrawMusic.Library.Version` being edited (required).
     * `:key`: the new composition's key, as `%{sf: sf, mode: mode}` (required).
     * `:version_attrs`: what the first version stores, as built by
-      `DrawMusicWeb.EditorSettings.version_attrs/3` (required).
+      `DrawMusicWeb.EditorSupport.Settings.version_attrs/3` (required).
 
   ## Intents
     * `{:saved, version, message}`: the new composition's first version.
@@ -31,7 +31,7 @@ defmodule DrawMusicWeb.Editor.SaveAsDialog do
   alias DrawMusic.Library
   alias DrawMusic.Library.{Composition, Version}
   alias DrawMusicWeb.Editor.Intent
-  alias DrawMusicWeb.EditorSaving
+  alias DrawMusicWeb.EditorSupport.Saving
 
   @impl true
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
@@ -53,7 +53,7 @@ defmodule DrawMusicWeb.Editor.SaveAsDialog do
         {:noreply, assign(socket, :form, to_form(changeset, action: :insert))}
 
       {:error, changeset} ->
-        Intent.notify({:flash, :error, EditorSaving.error_message(changeset)})
+        Intent.notify({:flash, :error, Saving.error_message(changeset)})
         {:noreply, socket}
     end
   end
@@ -113,9 +113,7 @@ defmodule DrawMusicWeb.Editor.SaveAsDialog do
      socket
      |> assign(Map.take(assigns, [:id, :scope, :composition, :version, :key, :version_attrs]))
      |> assign_new(:form, fn %{scope: scope, composition: composition, version: version} ->
-       to_form(
-         Library.change_composition(scope, EditorSaving.save_as_start(composition, version))
-       )
+       to_form(Library.change_composition(scope, Saving.save_as_start(composition, version)))
      end)}
   end
 

@@ -6,12 +6,12 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
   which staff, reverse, copy, cut, paste here, delete).
 
   A standalone LiveComponent: its actions are built by
-  `DrawMusicWeb.EditorCommands.menu/4` and reported to the editor. Its
+  `DrawMusicWeb.EditorSupport.Commands.menu/4` and reported to the editor. Its
   colocated `.MenuPlacement` hook keeps the whole menu on screen.
 
   ## Inputs
     * `:id`: the component's id (required by LiveView).
-    * `:menu`: the open `DrawMusicWeb.ContextMenu` (required).
+    * `:menu`: the open `DrawMusicWeb.EditorSupport.ContextMenu` (required).
     * `:score` and `:ctx`: the score, to start a tempo change in it (required).
     * `:insert?`: whether Insert mode is on (a longer length makes room).
     * `:clipboard`: the copied `DrawMusic.Music.Clipboard`, or nil (Paste
@@ -32,10 +32,10 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
 
   alias DrawMusic.Engraving.Smufl
   alias DrawMusic.Music.{Clipboard, Context, Entry, Score, Session, Timeline}
-  alias DrawMusicWeb.{ContextMenu, EditorCommands, TempoTarget}
   alias DrawMusicWeb.Editor.{Intent, Messages}
+  alias DrawMusicWeb.EditorSupport.{Commands, ContextMenu, TempoTarget}
 
-  # The actions `EditorCommands.menu/4` builds.
+  # The actions `Commands.menu/4` builds.
   @actions ~w(split set_value toggle_menu_dot to_rest to_note tie_next untie add_third_above
               add_third_below menu_delete transpose reverse put_on_staff)
 
@@ -69,7 +69,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
 
   def handle_event("cut", _params, %{assigns: %{menu: menu}} = socket) do
     Intent.notify({:session, select_and_copy(menu)})
-    Intent.notify({:edit, EditorCommands.delete(menu.ids, socket.assigns.insert?)})
+    Intent.notify({:edit, Commands.delete(menu.ids, socket.assigns.insert?)})
     Intent.notify(:close)
     {:noreply, socket}
   end
@@ -83,7 +83,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
     case Entry.find_all(Timeline.flatten(score, ctx), menu.ids) do
       {:ok, entries} ->
         at = entries |> Enum.map(& &1.start) |> Enum.min()
-        Intent.notify({:edit, EditorCommands.paste(clipboard, at, insert?, menu.ids), :follow})
+        Intent.notify({:edit, Commands.paste(clipboard, at, insert?, menu.ids), :follow})
 
       {:error, :not_found} ->
         :nothing_to_paste_before
@@ -120,7 +120,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
 
   def handle_event(action, params, %{assigns: %{menu: menu}} = socket)
       when action in @actions do
-    Intent.notify({:edit, EditorCommands.menu(action, params, menu, socket.assigns.insert?)})
+    Intent.notify({:edit, Commands.menu(action, params, menu, socket.assigns.insert?)})
     Intent.notify(:close)
     {:noreply, socket}
   end

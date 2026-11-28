@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.VersionLookup do
+defmodule DrawMusicWeb.EditorSupport.VersionLookup do
   @moduledoc """
   Finds the version a `/compositions/:id/:key/v/:number` path names, among
   the signed-in user's compositions, or the blank draft the main page
@@ -10,7 +10,7 @@ defmodule DrawMusicWeb.VersionLookup do
   alias DrawMusic.Library
   alias DrawMusic.Library.{Composition, Key, Version}
   alias DrawMusic.Music.Score
-  alias DrawMusicWeb.EditorSaving
+  alias DrawMusicWeb.EditorSupport.Saving
 
   @draft_measures 4
 
@@ -34,7 +34,7 @@ defmodule DrawMusicWeb.VersionLookup do
   @spec open(:new | :show, DrawMusic.Accounts.Scope.t(), map()) ::
           {Composition.t(), Version.t(), String.t()}
   def open(:new, _scope, _params) do
-    composition = %Composition{name: EditorSaving.untitled(), keys: []}
+    composition = %Composition{name: Saving.untitled(), keys: []}
     key = %Key{sf: 0, mode: :major, composition: composition}
     {composition, %Version{key: key, score: Score.new(@draft_measures)}, composition.name}
   end

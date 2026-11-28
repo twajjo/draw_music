@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.TempoForm do
+defmodule DrawMusicWeb.EditorSupport.TempoForm do
   @moduledoc """
   The tempo dialog's form: the tempo (BPM), and for a rit. or accel. the
   tempo it reaches and over how many beats (of the time signature). Params
@@ -6,11 +6,11 @@ defmodule DrawMusicWeb.TempoForm do
 
   A rit. or accel. can't contradict itself or its neighbours: it reaches a
   different tempo, and it ends at the latest where the next change starts
-  or the score ends (the target's `reach`, see `DrawMusicWeb.TempoTarget`).
+  or the score ends (the target's `reach`, see `DrawMusicWeb.EditorSupport.TempoTarget`).
   """
 
   alias DrawMusic.Music.{Context, TempoChange}
-  alias DrawMusicWeb.TempoTarget
+  alias DrawMusicWeb.EditorSupport.TempoTarget
 
   @doc "How many beats of the time signature `ticks` are, as the form shows them."
   @spec beats_text(non_neg_integer(), Context.t()) :: String.t()

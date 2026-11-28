@@ -2,8 +2,8 @@ defmodule DrawMusicWeb.ExportController do
   use DrawMusicWeb, :controller
 
   alias DrawMusic.MidiCodec
+  alias DrawMusicWeb.EditorSupport.VersionLookup
   alias DrawMusicWeb.Score.Export
-  alias DrawMusicWeb.VersionLookup
 
   @doc "Downloads a version as a Standard MIDI File (it re-imports exactly)."
   @spec mid(Plug.Conn.t(), map()) :: Plug.Conn.t()

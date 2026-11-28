@@ -11,7 +11,7 @@ defmodule DrawMusicWeb.Score.Svg do
   """
 
   alias DrawMusic.Engraving.{Beam, Brace, Engraved, Glyph, Line, Smufl, System, TempoMark, Tie}
-  alias DrawMusicWeb.ReadingAid
+  alias DrawMusicWeb.EditorSupport.ReadingAid
   alias DrawMusicWeb.Score.Piece
 
   # SMuFL fonts are scaled so that one em is four staff spaces.

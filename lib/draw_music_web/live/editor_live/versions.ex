@@ -25,7 +25,7 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   alias DrawMusic.Music.{Context, Rekey, Session, Transpose}
   alias DrawMusicWeb.Editor.{Messages, VersionExtras}
   alias DrawMusicWeb.EditorLive.Edit
-  alias DrawMusicWeb.{EditorSaving, EditorSettings}
+  alias DrawMusicWeb.EditorSupport.{Saving, Settings}
   alias Phoenix.LiveView.Socket
 
   @doc "Attaches the hook."
@@ -33,7 +33,7 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   def attach(%Socket{} = socket), do: attach_hook(socket, :versions, :handle_info, &info/2)
 
   defp apply_settings(socket, key, fields) do
-    case EditorSettings.apply(socket.assigns.session, fields) do
+    case Settings.apply(socket.assigns.session, fields) do
       {:ok, session} ->
         %{extras: old} = socket.assigns
         extras = %VersionExtras{tempo_text: fields.tempo_text, instrument: fields.instrument}
@@ -59,7 +59,7 @@ defmodule DrawMusicWeb.EditorLive.Versions do
 
   defp in_new_key(socket, sf, mode) do
     %{current_scope: scope, composition: composition, version: old} = socket.assigns
-    attrs = EditorSettings.version_attrs(socket.assigns.session, socket.assigns.extras)
+    attrs = Settings.version_attrs(socket.assigns.session, socket.assigns.extras)
 
     case Library.save_in_key(scope, composition, %{sf: sf, mode: mode}, attrs) do
       {:ok, saved} ->
@@ -70,7 +70,7 @@ defmodule DrawMusicWeb.EditorLive.Versions do
         saved_and_open(socket, saved, message)
 
       {:error, changeset} ->
-        put_flash(socket, :error, EditorSaving.error_message(changeset))
+        put_flash(socket, :error, Saving.error_message(changeset))
     end
   end
 

@@ -5,11 +5,11 @@ defmodule DrawMusicWeb.Editor.TempoDialog do
   most up to the next change or the score's end.
 
   A standalone LiveComponent: it owns its form and checks it as it is
-  typed (see `DrawMusicWeb.TempoForm`).
+  typed (see `DrawMusicWeb.EditorSupport.TempoForm`).
 
   ## Inputs
     * `:id`: the component's id (required by LiveView).
-    * `:target`: the `DrawMusicWeb.TempoTarget` it edits (required).
+    * `:target`: the `DrawMusicWeb.EditorSupport.TempoTarget` it edits (required).
     * `:ctx`: the score's `DrawMusic.Music.Context`, for its beats (required).
 
   ## Intents
@@ -22,7 +22,7 @@ defmodule DrawMusicWeb.Editor.TempoDialog do
 
   alias DrawMusic.Music.{Context, TempoEditing}
   alias DrawMusicWeb.Editor.Intent
-  alias DrawMusicWeb.{TempoForm, TempoTarget}
+  alias DrawMusicWeb.EditorSupport.{TempoForm, TempoTarget}
 
   @impl true
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::

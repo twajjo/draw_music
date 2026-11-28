@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.EditorSettings do
+defmodule DrawMusicWeb.EditorSupport.Settings do
   @moduledoc """
   The score settings form's data (key, time signature, tempo, pickup,
   playback instrument), shared by the editor's settings panel and the new

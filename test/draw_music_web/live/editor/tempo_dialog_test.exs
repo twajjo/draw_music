@@ -6,7 +6,7 @@ defmodule DrawMusicWeb.Editor.TempoDialogTest do
   alias DrawMusic.Music.{Context, Score, TempoChange}
   alias DrawMusicWeb.ComponentHostLive
   alias DrawMusicWeb.Editor.TempoDialog
-  alias DrawMusicWeb.{TempoForm, TempoTarget}
+  alias DrawMusicWeb.EditorSupport.{TempoForm, TempoTarget}
 
   setup :register_and_log_in_user
 

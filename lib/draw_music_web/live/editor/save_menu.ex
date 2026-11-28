@@ -13,7 +13,7 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
       key loaded. Its `id` is `nil` on the draft (required).
     * `:version_attrs`: what a save stores (the score, its settings,
       tempo and instrument), as built by
-      `DrawMusicWeb.EditorSettings.version_attrs/3` (required).
+      `DrawMusicWeb.EditorSupport.Settings.version_attrs/3` (required).
     * `:dirty?`: whether there are unsaved changes (default `false`).
 
   ## Intents
@@ -28,8 +28,9 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
   alias DrawMusic.Accounts.Scope
   alias DrawMusic.Library
   alias DrawMusic.Library.Version
-  alias DrawMusicWeb.{Dropdown, EditorSaving}
+  alias DrawMusicWeb.Dropdown
   alias DrawMusicWeb.Editor.Intent
+  alias DrawMusicWeb.EditorSupport.Saving
 
   @impl true
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
@@ -163,6 +164,6 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
   end
 
   defp refused(changeset) do
-    Intent.notify({:flash, :error, EditorSaving.error_message(changeset)})
+    Intent.notify({:flash, :error, Saving.error_message(changeset)})
   end
 end

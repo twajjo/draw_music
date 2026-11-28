@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.EditorCommands do
+defmodule DrawMusicWeb.EditorSupport.Commands do
   @moduledoc """
   The edits behind the editor's gestures, menus and keys, each built as a
   function of `(score, ctx)` for `DrawMusic.Music.Session.edit/2`. Event
@@ -18,8 +18,8 @@ defmodule DrawMusicWeb.EditorCommands do
     Timeline
   }
 
-  alias DrawMusicWeb.ContextMenu
   alias DrawMusicWeb.EditorSupport.{Armed, Arming, Placing}
+  alias DrawMusicWeb.EditorSupport.ContextMenu
 
   @typedoc "An edit for `DrawMusic.Music.Session.edit/2`."
   @type edit ::

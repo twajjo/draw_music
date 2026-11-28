@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.ReadingAidsTest do
+defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
   use ExUnit.Case, async: true
 
   import DrawMusic.MusicHelpers
@@ -6,7 +6,7 @@ defmodule DrawMusicWeb.ReadingAidsTest do
   alias DrawMusic.Accounts.User
   alias DrawMusic.Engraving.{Engraved, Layout, System}
   alias DrawMusic.Music.{Context, Score}
-  alias DrawMusicWeb.{ReadingAid, ReadingAids}
+  alias DrawMusicWeb.EditorSupport.{ReadingAid, ReadingAids}
 
   test "each staff's lines and spaces are lettered, top to bottom" do
     assert letters(:line, &treble?/1) == ~w(F D B G E)

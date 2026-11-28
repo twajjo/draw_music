@@ -1,8 +1,8 @@
-defmodule DrawMusicWeb.TempoTarget do
+defmodule DrawMusicWeb.EditorSupport.TempoTarget do
   @moduledoc """
   What the tempo dialog (`DrawMusicWeb.Editor.TempoDialog`) edits: the
   change (`id`, nil for a new one), the tick it starts at, and the form's
-  starting `params` (see `DrawMusicWeb.TempoForm`).
+  starting `params` (see `DrawMusicWeb.EditorSupport.TempoForm`).
 
   A rit. or accel. from there may reach as far as `reach` (a tick), where
   the next change starts or the score ends (`until`): `max_beats` beats of
@@ -10,7 +10,7 @@ defmodule DrawMusicWeb.TempoTarget do
   """
 
   alias DrawMusic.Music.{Context, Score, TempoChange, TempoEditing, TempoMap, Timeline}
-  alias DrawMusicWeb.TempoForm
+  alias DrawMusicWeb.EditorSupport.TempoForm
 
   @enforce_keys [:tick, :params, :reach, :until, :max_beats]
   defstruct [:id, :tick, :params, :reach, :until, :max_beats]

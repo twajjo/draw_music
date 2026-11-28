@@ -1,8 +1,8 @@
-defmodule DrawMusicWeb.ContextMenuTest do
+defmodule DrawMusicWeb.EditorSupport.ContextMenuTest do
   use ExUnit.Case, async: true
 
   alias DrawMusic.Music.{Note, Rest}
-  alias DrawMusicWeb.ContextMenu
+  alias DrawMusicWeb.EditorSupport.ContextMenu
 
   @note %Note{id: Ecto.UUID.generate()}
   @rest %Rest{id: Ecto.UUID.generate()}

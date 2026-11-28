@@ -12,7 +12,8 @@ defmodule DrawMusicWeb.LibraryComponents do
   alias DrawMusic.Library.Key
   alias DrawMusic.Music.{Context, TempoMarking}
   alias DrawMusic.Samples
-  alias DrawMusicWeb.{Dropdown, EditorSettings}
+  alias DrawMusicWeb.Dropdown
+  alias DrawMusicWeb.EditorSupport.Settings
 
   @doc """
   A composition's details: its name, subtitle, credits and notes. They
@@ -148,7 +149,7 @@ defmodule DrawMusicWeb.LibraryComponents do
   @doc """
   A score's settings inputs, a row per group of related settings, each
   labelled above its control: key, time signature and pickup; tempo
-  marking and starting tempo; instrument. See `DrawMusicWeb.EditorSettings`.
+  marking and starting tempo; instrument. See `DrawMusicWeb.EditorSupport.Settings`.
   """
   attr :form, Phoenix.HTML.Form, required: true
   @spec score_settings_fields(map()) :: Phoenix.LiveView.Rendered.t()
@@ -176,7 +177,7 @@ defmodule DrawMusicWeb.LibraryComponents do
           type="number"
           label="Pickup beats"
           min="0"
-          max={EditorSettings.pickup_max(@form.params)}
+          max={Settings.pickup_max(@form.params)}
         />
       </div>
     </.settings_row>
@@ -199,7 +200,7 @@ defmodule DrawMusicWeb.LibraryComponents do
   The tempo marking: which tempo, each shown with its words in every
   language that has one, and which of its words is printed over the first
   bar. Only the chosen marking's words can be printed (see
-  `DrawMusicWeb.EditorSettings.follow_tempo_marking/1`). The starting
+  `DrawMusicWeb.EditorSupport.Settings.follow_tempo_marking/1`). The starting
   tempo sits beside them, on the same row.
   """
   attr :form, Phoenix.HTML.Form, required: true

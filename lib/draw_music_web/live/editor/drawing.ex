@@ -19,8 +19,9 @@ defmodule DrawMusicWeb.Editor.Drawing do
   alias DrawMusic.Music.{Context, KeySuggestion, Score}
   alias DrawMusicWeb.Editor.View
   alias DrawMusicWeb.EditorSupport.Geometry
-  alias DrawMusicWeb.{ReadingAids, ScoreComponents}
+  alias DrawMusicWeb.EditorSupport.ReadingAids
   alias DrawMusicWeb.Score.Svg
+  alias DrawMusicWeb.ScoreComponents
 
   # The preferences drawn into the pieces.
   @reading_aids [:show_note_names, :note_names_in_edit_only, :letter_staves]

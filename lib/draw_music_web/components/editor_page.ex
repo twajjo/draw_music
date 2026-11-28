@@ -12,7 +12,8 @@ defmodule DrawMusicWeb.EditorPage do
     only: [credits: 1, details_button: 1, version_picker: 1, version_path: 3]
 
   alias DrawMusic.Samples
-  alias DrawMusicWeb.{DetailsDialog, EditorSettings}
+  alias DrawMusicWeb.DetailsDialog
+  alias DrawMusicWeb.EditorSupport.Settings
 
   alias DrawMusicWeb.Editor.{
     NoteMenu,
@@ -115,7 +116,7 @@ defmodule DrawMusicWeb.EditorPage do
       composition={@composition}
       version={@version}
       key={%{sf: @session.ctx.sf, mode: @session.ctx.mode}}
-      version_attrs={EditorSettings.version_attrs(@session, @extras)}
+      version_attrs={Settings.version_attrs(@session, @extras)}
     />
     """
   end

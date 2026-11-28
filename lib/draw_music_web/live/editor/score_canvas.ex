@@ -52,8 +52,8 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
 
   alias DrawMusic.Music.{Editing, Playback, Session, TempoEditing, Timeline}
 
-  alias DrawMusicWeb.{ContextMenu, EditorCommands, TempoTarget}
   alias DrawMusicWeb.EditorSupport.{Arming, Geometry, Placing}
+  alias DrawMusicWeb.EditorSupport.{Commands, ContextMenu, TempoTarget}
 
   alias DrawMusicWeb.Editor.{Intent, Messages}
   alias DrawMusicWeb.Score.{PlaybackPayload, Svg}
@@ -110,12 +110,12 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
 
   def handle_event("cut", _params, socket) do
     Intent.notify({:session, &Session.copy/1})
-    edit_selection(socket, &EditorCommands.delete(&1, socket.assigns.insert?))
+    edit_selection(socket, &Commands.delete(&1, socket.assigns.insert?))
     {:noreply, socket}
   end
 
   def handle_event("delete", _params, socket) do
-    edit_selection(socket, &EditorCommands.delete(&1, socket.assigns.insert?))
+    edit_selection(socket, &Commands.delete(&1, socket.assigns.insert?))
     {:noreply, socket}
   end
 
@@ -135,7 +135,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   def handle_event("drop", %{"ids" => ids, "steps" => steps} = params, socket)
       when is_list(ids) and is_integer(steps) do
     ids = Enum.filter(ids, &is_binary/1)
-    Intent.notify({:edit, EditorCommands.drop(ids, steps, alter(params)), :select})
+    Intent.notify({:edit, Commands.drop(ids, steps, alter(params)), :select})
     {:noreply, socket}
   end
 
@@ -147,9 +147,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
         :ok
 
       staff ->
-        Intent.notify(
-          {:edit, EditorCommands.drop_on_staff(id, staff, step, alter(params)), :select}
-        )
+        Intent.notify({:edit, Commands.drop_on_staff(id, staff, step, alter(params)), :select})
     end
 
     {:noreply, socket}
@@ -181,7 +179,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   end
 
   def handle_event("move", %{"dir" => dir} = params, socket) when dir in ~w(up down) do
-    edit_selection(socket, &EditorCommands.transpose(&1, params["by"] || "step", dir))
+    edit_selection(socket, &Commands.transpose(&1, params["by"] || "step", dir))
     {:noreply, socket}
   end
 
@@ -221,7 +219,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
       ) do
     %{session: session, insert?: insert?} = socket.assigns
     at = Session.paste_at(session, params["at"])
-    paste = EditorCommands.paste(clipboard, at, insert?, Session.selection_ids(session))
+    paste = Commands.paste(clipboard, at, insert?, Session.selection_ids(session))
     Intent.notify({:edit, paste, :follow})
     {:noreply, socket}
   end

@@ -4,8 +4,9 @@ defmodule DrawMusicWeb.Editor.NoteMenuTest do
   import Phoenix.LiveViewTest
 
   alias DrawMusic.Music.{Context, Note, Score, Session}
-  alias DrawMusicWeb.{ComponentHostLive, ContextMenu, TempoTarget}
+  alias DrawMusicWeb.ComponentHostLive
   alias DrawMusicWeb.Editor.NoteMenu
+  alias DrawMusicWeb.EditorSupport.{ContextMenu, TempoTarget}
 
   setup :register_and_log_in_user
 
