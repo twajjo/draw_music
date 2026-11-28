@@ -1,5 +1,5 @@
 // Where the armed piece would land, from a point in the score's staff-space
-// coordinates. Pure functions over the geometry (EditorGeometry.encode).
+// coordinates. Pure functions over the geometry (EditorSupport.Geometry.encode).
 
 import {locate, snap, staffItems, xAt, insertColumn} from "./geometry"
 import {zoneAt} from "./zones"

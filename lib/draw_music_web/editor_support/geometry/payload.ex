@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.EditorGeometry.Payload do
+defmodule DrawMusicWeb.EditorSupport.Geometry.Payload do
   @moduledoc """
   The score geometry the `.ScoreCanvas` browser hook maps the pointer with
   (sent as JSON in `data-geometry`): each system's place and measures, the
@@ -6,7 +6,7 @@ defmodule DrawMusicWeb.EditorGeometry.Payload do
   where it's drawn, centred in its bar). Units are staff spaces.
   """
 
-  alias DrawMusicWeb.EditorGeometry.{StaffPositions, SystemPayload}
+  alias DrawMusicWeb.EditorSupport.Geometry.{StaffPositions, SystemPayload}
 
   @derive Jason.Encoder
   @enforce_keys [:systems, :staff_top, :top_step, :padding, :sf, :ppq, :bar_rest_width]

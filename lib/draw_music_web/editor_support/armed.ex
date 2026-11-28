@@ -1,6 +1,6 @@
-defmodule DrawMusicWeb.Armed do
+defmodule DrawMusicWeb.EditorSupport.Armed do
   @moduledoc """
-  The palette item ready to be placed (see `DrawMusicWeb.EditorPalette`).
+  The palette item ready to be placed (see `DrawMusicWeb.EditorSupport.Arming`).
   `alter` is nil (follow the key) or -2..2; `chord` is set for chords. It stays
   armed after placing, until another item is picked or it is disarmed.
   """

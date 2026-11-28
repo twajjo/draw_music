@@ -1,5 +1,5 @@
 // Where the playback line goes, from the geometry the server sends
-// (EditorGeometry). Pure functions: no DOM.
+// (EditorSupport.Geometry). Pure functions: no DOM.
 
 import {xAt} from "./geometry"
 

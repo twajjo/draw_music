@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.EditorGeometry.StaffPositions do
+defmodule DrawMusicWeb.EditorSupport.Geometry.StaffPositions do
   @moduledoc "A value for each staff of the grand staff (e.g. its top line's y or step)."
 
   @derive Jason.Encoder

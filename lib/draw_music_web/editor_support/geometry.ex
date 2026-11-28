@@ -1,16 +1,17 @@
-defmodule DrawMusicWeb.EditorGeometry do
+defmodule DrawMusicWeb.EditorSupport.Geometry do
   @moduledoc """
   What the score's `.ScoreCanvas` hook needs to turn a pointer position into a
   musical one, and to draw the armed item as the cursor: JSON payloads
-  built from the engraved layout (`DrawMusicWeb.EditorGeometry.Payload`)
-  and the armed item (`DrawMusicWeb.EditorGeometry.ArmedPayload`).
+  built from the engraved layout (`DrawMusicWeb.EditorSupport.Geometry.Payload`)
+  and the armed item (`DrawMusicWeb.EditorSupport.Geometry.ArmedPayload`).
   """
 
   alias DrawMusic.Engraving.{Engraved, Rests, Staff}
   alias DrawMusic.Music.{Chords, Context, Duration, Pitch}
-  alias DrawMusicWeb.{Armed, EditorPalette, ScoreComponents}
+  alias DrawMusicWeb.EditorSupport.{Armed, Arming}
+  alias DrawMusicWeb.ScoreComponents
 
-  alias DrawMusicWeb.EditorGeometry.{
+  alias DrawMusicWeb.EditorSupport.Geometry.{
     ArmedPayload,
     ChordShape,
     Payload,
@@ -35,7 +36,7 @@ defmodule DrawMusicWeb.EditorGeometry do
       value: armed.value,
       dots: armed.dots,
       alter: armed.alter,
-      glyph: EditorPalette.cursor_glyph(armed),
+      glyph: Arming.cursor_glyph(armed),
       grid: Context.zone_ticks(ctx, Duration.ticks(armed.value, armed.dots)),
       ticks: Duration.ticks(armed.value, armed.dots),
       chord: chord_shape(armed.chord, ctx)

@@ -18,7 +18,8 @@ defmodule DrawMusicWeb.EditorCommands do
     Timeline
   }
 
-  alias DrawMusicWeb.{Armed, ContextMenu, EditorPalette, EditorPlacement}
+  alias DrawMusicWeb.ContextMenu
+  alias DrawMusicWeb.EditorSupport.{Armed, Arming, Placing}
 
   @typedoc "An edit for `DrawMusic.Music.Session.edit/2`."
   @type edit ::
@@ -49,7 +50,7 @@ defmodule DrawMusicWeb.EditorCommands do
   @spec chordify([Ecto.UUID.t()], Armed.chord()) :: edit()
   def chordify(ids, chord) do
     fn score, ctx ->
-      Editing.chordify(score, ctx, ids, &EditorPlacement.chord_pitches(ctx, chord, {&1, &2}))
+      Editing.chordify(score, ctx, ids, &Placing.chord_pitches(ctx, chord, {&1, &2}))
     end
   end
 
@@ -108,7 +109,7 @@ defmodule DrawMusicWeb.EditorCommands do
   end
 
   def menu("set_value", %{"value" => name}, menu, insert?) do
-    case EditorPalette.value(name) do
+    case Arming.value(name) do
       nil -> refused(:unrepresentable)
       value -> lengthen(menu.id, value, 0, insert?)
     end
@@ -150,7 +151,7 @@ defmodule DrawMusicWeb.EditorCommands do
 
   # "Put on the treble staff" / "… bass staff": the notes keep their pitch.
   def menu("put_on_staff", %{"staff" => name}, menu, _insert?) do
-    case EditorPlacement.staff(name) do
+    case Placing.staff(name) do
       nil -> refused(:not_found)
       staff -> &Editing.put_on_staff(&1, &2, menu.ids, staff)
     end

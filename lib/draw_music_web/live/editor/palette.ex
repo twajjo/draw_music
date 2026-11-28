@@ -9,7 +9,7 @@ defmodule DrawMusicWeb.Editor.Palette do
 
   The palette's state (what is armed, notes or rests, Insert or Overlay)
   is the editor's, because the score uses it too; the palette receives it,
-  works out the next state with `DrawMusicWeb.EditorPalette`, and reports
+  works out the next state with `DrawMusicWeb.EditorSupport.Arming`, and reports
   it. Playback isn't the palette's: the `:play_controls` slot is rendered
   in both modes, so what fills it (`DrawMusicWeb.Editor.Transport`) stays
   mounted and shows its controls in Play mode only.
@@ -18,7 +18,7 @@ defmodule DrawMusicWeb.Editor.Palette do
     * `:id`: the component's id (required by LiveView).
     * `:armed`, `:row_kind`, `:insert?`: the palette's state.
     * `:beat`: the value that is one beat in the score's meter, as
-      `{value, dots}` (`DrawMusicWeb.EditorPalette.beat/1`): the durations
+      `{value, dots}` (`DrawMusicWeb.EditorSupport.Arming.beat/1`): the durations
       mark it, and B arms it.
     * `:selection`: the selected ids, which the dot, the accidentals and
       the chords change when nothing is armed.
@@ -47,7 +47,8 @@ defmodule DrawMusicWeb.Editor.Palette do
 
   alias DrawMusic.Music.{KeyFit, KeySuggestion, Session, TempoEditing, Timeline}
   alias DrawMusicWeb.Editor.Intent
-  alias DrawMusicWeb.{EditorCommands, EditorPalette}
+  alias DrawMusicWeb.EditorCommands
+  alias DrawMusicWeb.EditorSupport.Arming
 
   # What an input left out defaults to.
   @defaults %{
@@ -81,21 +82,21 @@ defmodule DrawMusicWeb.Editor.Palette do
   end
 
   def handle_event("arm", %{"kind" => kind, "value" => value}, socket) do
-    report_armed(EditorPalette.arm(socket.assigns.armed, kind, value))
+    report_armed(Arming.arm(socket.assigns.armed, kind, value))
     {:noreply, socket}
   end
 
   # B arms one beat of the meter, of the row's kind.
   def handle_event("arm_beat", _params, socket) do
     %{armed: armed, row_kind: row_kind, beat: beat} = socket.assigns
-    Intent.notify({:palette, %{armed: EditorPalette.arm_beat(armed, row_kind, beat)}})
+    Intent.notify({:palette, %{armed: Arming.arm_beat(armed, row_kind, beat)}})
     {:noreply, socket}
   end
 
   # The number keys arm a length of the row's kind, note or rest.
   def handle_event("arm_value", %{"value" => value}, socket) do
     %{armed: armed, row_kind: row_kind} = socket.assigns
-    report_armed(EditorPalette.arm(armed, Atom.to_string(row_kind), value))
+    report_armed(Arming.arm(armed, Atom.to_string(row_kind), value))
     {:noreply, socket}
   end
 
@@ -109,7 +110,7 @@ defmodule DrawMusicWeb.Editor.Palette do
   def handle_event("arm_chord", params, socket) do
     %{armed: armed, selection: selection} = socket.assigns
 
-    case {EditorPalette.chord(params), armed, selection} do
+    case {Arming.chord(params), armed, selection} do
       {:error, _armed, _selection} ->
         :ok
 
@@ -117,14 +118,14 @@ defmodule DrawMusicWeb.Editor.Palette do
         Intent.notify({:edit, EditorCommands.chordify(ids, chord), :select})
 
       {{:ok, chord}, armed, _selection} ->
-        Intent.notify({:palette, %{armed: EditorPalette.arm_chord(armed, chord)}})
+        Intent.notify({:palette, %{armed: Arming.arm_chord(armed, chord)}})
     end
 
     {:noreply, socket}
   end
 
   def handle_event("arm_tie", _params, socket) do
-    Intent.notify({:palette, %{armed: EditorPalette.arm_tie()}})
+    Intent.notify({:palette, %{armed: Arming.arm_tie()}})
     {:noreply, socket}
   end
 
@@ -163,7 +164,7 @@ defmodule DrawMusicWeb.Editor.Palette do
   def handle_event("set_accidental", %{"alter" => name}, socket) do
     %{armed: armed, selection: selection} = socket.assigns
 
-    case {EditorPalette.alter(name), armed} do
+    case {Arming.alter(name), armed} do
       {nil, _armed} ->
         :ok
 
@@ -171,14 +172,14 @@ defmodule DrawMusicWeb.Editor.Palette do
         Intent.notify({:edit, EditorCommands.set_alter(selection, alter)})
 
       {alter, armed} ->
-        Intent.notify({:palette, %{armed: EditorPalette.set_accidental(armed, alter)}})
+        Intent.notify({:palette, %{armed: Arming.set_accidental(armed, alter)}})
     end
 
     {:noreply, socket}
   end
 
   def handle_event("single_notes", _params, socket) do
-    Intent.notify({:palette, %{armed: EditorPalette.single_notes(socket.assigns.armed)}})
+    Intent.notify({:palette, %{armed: Arming.single_notes(socket.assigns.armed)}})
     {:noreply, socket}
   end
 
@@ -189,7 +190,7 @@ defmodule DrawMusicWeb.Editor.Palette do
   end
 
   def handle_event("toggle_dot", _params, socket) do
-    Intent.notify({:palette, %{armed: EditorPalette.toggle_dot(socket.assigns.armed)}})
+    Intent.notify({:palette, %{armed: Arming.toggle_dot(socket.assigns.armed)}})
     {:noreply, socket}
   end
 
@@ -205,7 +206,7 @@ defmodule DrawMusicWeb.Editor.Palette do
 
   def handle_event("toggle_rest", _params, socket) do
     %{armed: armed, row_kind: row_kind} = socket.assigns
-    {row_kind, armed} = EditorPalette.toggle_rest(row_kind, armed)
+    {row_kind, armed} = Arming.toggle_rest(row_kind, armed)
     Intent.notify({:palette, %{row_kind: row_kind, armed: armed}})
     {:noreply, socket}
   end

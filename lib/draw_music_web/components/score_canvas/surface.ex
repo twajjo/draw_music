@@ -15,8 +15,8 @@ defmodule DrawMusicWeb.ScoreCanvas.Surface do
   use DrawMusicWeb, :html
 
   attr :target, :any, required: true, doc: "the canvas component (`@myself`)"
-  attr :geometry_json, :string, required: true, doc: "`EditorGeometry.encode/2`, as JSON"
-  attr :armed_json, :string, required: true, doc: "`EditorGeometry.armed/2`, as JSON"
+  attr :geometry_json, :string, required: true, doc: "`Geometry.encode/2`, as JSON"
+  attr :armed_json, :string, required: true, doc: "`Geometry.armed/2`, as JSON"
   attr :insert?, :boolean, required: true
   attr :editor_mode, :atom, required: true
   attr :loading?, :boolean, required: true

@@ -1,15 +1,15 @@
-defmodule DrawMusicWeb.EditorPlacement do
+defmodule DrawMusicWeb.EditorSupport.Placing do
   @moduledoc """
   Placing the armed palette item where the user clicked.
 
   `parse/1` validates a `place` event's params (they come from the
-  browser) into a `DrawMusicWeb.PlacementTarget`; `place/5` composes the
+  browser) into a `DrawMusicWeb.EditorSupport.PlacementTarget`; `place/5` composes the
   `Editing` calls for a note, rest or chord, first making room in Insert
   mode.
   """
 
   alias DrawMusic.Music.{Chords, Context, Duration, Editing, Pitch, Placement, Score, Timeline}
-  alias DrawMusicWeb.{Armed, PlacementTarget}
+  alias DrawMusicWeb.EditorSupport.{Armed, PlacementTarget}
 
   @staves %{"treble" => :treble, "bass" => :bass}
 

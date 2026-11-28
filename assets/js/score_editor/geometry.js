@@ -1,5 +1,5 @@
 // Pointer position (in the score's staff-space units) → musical position,
-// from the geometry the server sends with every render (EditorGeometry).
+// from the geometry the server sends with every render (EditorSupport.Geometry).
 // Pure functions: no DOM.
 
 // Steps of A0 and C8: the piano's range.

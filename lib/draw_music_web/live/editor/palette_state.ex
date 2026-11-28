@@ -7,7 +7,7 @@ defmodule DrawMusicWeb.Editor.PaletteState do
   `{:palette, changes}` intents.
   """
 
-  alias DrawMusicWeb.Armed
+  alias DrawMusicWeb.EditorSupport.Armed
 
   defstruct armed: nil, row_kind: :note, insert?: true
 

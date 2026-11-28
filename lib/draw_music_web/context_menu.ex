@@ -11,7 +11,7 @@ defmodule DrawMusicWeb.ContextMenu do
   """
 
   alias DrawMusic.Music.Note
-  alias DrawMusicWeb.EditorPlacement
+  alias DrawMusicWeb.EditorSupport.Placing
 
   @enforce_keys [:ids, :kind, :x, :y]
   defstruct [:id, :ids, :kind, :x, :y, :step, tempo?: true]
@@ -71,7 +71,7 @@ defmodule DrawMusicWeb.ContextMenu do
   # The staff step under the pointer, for "Make it a note here"; nil off
   # the staves.
   defp step(params) do
-    case EditorPlacement.parse(Map.merge(%{"measure" => 0, "offset" => 0}, params)) do
+    case Placing.parse(Map.merge(%{"measure" => 0, "offset" => 0}, params)) do
       {:ok, target} -> target.step
       :error -> nil
     end
