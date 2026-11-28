@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.InstrumentSource do
+defmodule DrawMusicWeb.Score.InstrumentSource do
   @moduledoc """
   Where the editor's browser hook loads a program's sound from (the
   `data-instrument` attribute): the Splendid Grand Piano set, a MusyngKite

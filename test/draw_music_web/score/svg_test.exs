@@ -1,18 +1,19 @@
-defmodule DrawMusicWeb.ScoreSvgTest do
+defmodule DrawMusicWeb.Score.SvgTest do
   use ExUnit.Case, async: true
 
   import DrawMusic.MusicHelpers
 
   alias DrawMusic.Engraving.{Glyph, Layout}
   alias DrawMusic.Music.{Context, Score}
-  alias DrawMusicWeb.{ScoreComponents, ScoreSvg}
+  alias DrawMusicWeb.Score.Svg
+  alias DrawMusicWeb.ScoreComponents
 
   @ctx %Context{}
 
   describe "Page layout" do
     test "a piece per system, whose bands tile the page from top to bottom" do
       engraved = engrave(Score.new(40), :page)
-      pieces = ScoreSvg.pieces(engraved, :page)
+      pieces = Svg.pieces(engraved, :page)
 
       assert length(pieces) == length(engraved.systems) and length(pieces) > 1
       assert hd(pieces).y0 == 0.0
@@ -26,11 +27,11 @@ defmodule DrawMusicWeb.ScoreSvgTest do
     test "runs of bars that tile the score's width, cut at barlines" do
       engraved = engrave(Score.new(40), :strip)
       [system] = engraved.systems
-      pieces = ScoreSvg.pieces(engraved, :strip)
+      pieces = Svg.pieces(engraved, :strip)
 
       assert length(pieces) == 3
-      assert hd(pieces).x0 == -ScoreSvg.padding()
-      assert List.last(pieces).x1 == engraved.width + ScoreSvg.padding()
+      assert hd(pieces).x0 == -Svg.padding()
+      assert List.last(pieces).x1 == engraved.width + Svg.padding()
 
       for {left, right} <- Enum.zip(pieces, tl(pieces)) do
         assert left.x1 == right.x0
@@ -46,7 +47,7 @@ defmodule DrawMusicWeb.ScoreSvgTest do
       [system] = engraved.systems
       ids = for %Glyph{id: id} <- system.items, id, do: id
 
-      assert Enum.sort(glyph_ids(ScoreSvg.pieces(engraved, :strip))) == Enum.sort(ids)
+      assert Enum.sort(glyph_ids(Svg.pieces(engraved, :strip))) == Enum.sort(ids)
     end
   end
 
@@ -58,12 +59,12 @@ defmodule DrawMusicWeb.ScoreSvgTest do
 
     [first | rest] =
       engraved
-      |> ScoreSvg.pieces(:page)
-      |> ScoreSvg.select(MapSet.new([id]))
+      |> Svg.pieces(:page)
+      |> Svg.select(MapSet.new([id]))
 
     assert first.selected == MapSet.new([id])
     assert Enum.all?(rest, &(&1.selected == MapSet.new()))
-    assert IO.iodata_to_binary(ScoreSvg.piece(first, 10)) =~ ~s(id="note-#{id}" class="selected")
+    assert IO.iodata_to_binary(Svg.piece(first, 10)) =~ ~s(id="note-#{id}" class="selected")
   end
 
   defp engrave(score, layout),

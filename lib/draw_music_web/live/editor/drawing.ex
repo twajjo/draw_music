@@ -5,7 +5,7 @@ defmodule DrawMusicWeb.Editor.Drawing do
 
     * `engraved`: the `DrawMusic.Engraving.Engraved` layout;
     * `pieces`: it drawn, with the user's reading aids
-      (`DrawMusicWeb.ScoreSvg.pieces/2`);
+      (`DrawMusicWeb.Score.Svg.pieces/2`);
     * `geometry_json`: where things are, for the score's hook
       (`DrawMusicWeb.EditorGeometry.encode/2`, as JSON);
     * `loading?`: whether it is still the placeholder shown until the score
@@ -18,7 +18,8 @@ defmodule DrawMusicWeb.Editor.Drawing do
   alias DrawMusic.Engraving.{Engraved, Layout}
   alias DrawMusic.Music.{Context, KeySuggestion, Score}
   alias DrawMusicWeb.Editor.View
-  alias DrawMusicWeb.{EditorGeometry, ReadingAids, ScoreComponents, ScoreSvg}
+  alias DrawMusicWeb.{EditorGeometry, ReadingAids, ScoreComponents}
+  alias DrawMusicWeb.Score.Svg
 
   # The preferences drawn into the pieces.
   @reading_aids [:show_note_names, :note_names_in_edit_only, :letter_staves]
@@ -77,6 +78,6 @@ defmodule DrawMusicWeb.Editor.Drawing do
   # The engraving drawn, with the user's reading aids (only here: the export
   # draws the engraving without them).
   defp pieces(engraved, user, %View{layout: layout}) do
-    ScoreSvg.pieces(ReadingAids.add(engraved, user), layout)
+    Svg.pieces(ReadingAids.add(engraved, user), layout)
   end
 end

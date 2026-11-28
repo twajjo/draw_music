@@ -1,9 +1,9 @@
-defmodule DrawMusicWeb.InstrumentSourceTest do
+defmodule DrawMusicWeb.Score.InstrumentSourceTest do
   # Points the app's samples_dir at a temp dir, so not async.
   use ExUnit.Case, async: false
 
   alias DrawMusic.Samples.{Manifest, ManifestEntry}
-  alias DrawMusicWeb.InstrumentSource
+  alias DrawMusicWeb.Score.InstrumentSource
 
   @moduletag :tmp_dir
 
