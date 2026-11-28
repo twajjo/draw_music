@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.ImportPanel do
+defmodule DrawMusicWeb.Import.Panel do
   @moduledoc """
   The top bar's **Import**: the .mid import dialog (`DrawMusicWeb.ImportDialog`)
   opened over whatever page you're on, so closing it leaves you where you

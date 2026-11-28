@@ -121,10 +121,10 @@ defmodule DrawMusicWeb.Layouts do
     default: nil,
     doc: "the current [scope](https://phoenix.hexdocs.pm/scopes.html)"
 
-  attr :import_panel, DrawMusicWeb.ImportPanel,
+  attr :import_panel, DrawMusicWeb.Import.Panel,
     default: nil,
     doc:
-      "the page's `@import_panel` (`DrawMusicWeb.ImportPanel`): the top bar's Import and its dialog"
+      "the page's `@import_panel` (`DrawMusicWeb.Import.Panel`): the top bar's Import and its dialog"
 
   attr :paper, :atom,
     default: nil,
@@ -251,7 +251,7 @@ defmodule DrawMusicWeb.Layouts do
   end
 
   @doc "The top bar's import dialog, over the page while it's open."
-  attr :panel, DrawMusicWeb.ImportPanel, required: true
+  attr :panel, DrawMusicWeb.Import.Panel, required: true
   attr :scope, :map, required: true
   @spec import_panel(map()) :: Phoenix.LiveView.Rendered.t()
   def import_panel(assigns) do
