@@ -20,7 +20,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
       and clipboard).
     * `:engraved`: the laid-out score; `:pieces`: it drawn
       (`DrawMusicWeb.Score.Svg.pieces/2`); `:geometry_json`: where things
-      are, for the hook (`DrawMusicWeb.EditorGeometry.encode/2`).
+      are, for the hook (`DrawMusicWeb.EditorSupport.Geometry.encode/2`).
     * `:armed`, `:insert?`: the palette's state.
     * `:editor_mode`: `:edit` or `:play`.
     * `:layout`: `:page` or `:strip`; `:loading?`: whether the score is
@@ -52,14 +52,8 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
 
   alias DrawMusic.Music.{Editing, Playback, Session, TempoEditing, Timeline}
 
-  alias DrawMusicWeb.{
-    ContextMenu,
-    EditorCommands,
-    EditorGeometry,
-    EditorPalette,
-    EditorPlacement,
-    TempoTarget
-  }
+  alias DrawMusicWeb.{ContextMenu, EditorCommands, TempoTarget}
+  alias DrawMusicWeb.EditorSupport.{Arming, Geometry, Placing}
 
   alias DrawMusicWeb.Editor.{Intent, Messages}
   alias DrawMusicWeb.Score.{PlaybackPayload, Svg}
@@ -148,7 +142,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   # One note dragged on its own lands on whichever staff it was let go over.
   def handle_event("drop", %{"ids" => [id], "staff" => staff, "step" => step} = params, socket)
       when is_binary(id) and is_integer(step) do
-    case EditorPlacement.staff(staff) do
+    case Placing.staff(staff) do
       nil ->
         :ok
 
@@ -238,9 +232,9 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   def handle_event("place", params, %{assigns: %{armed: %{} = armed}} = socket) do
     insert? = socket.assigns.insert?
 
-    case EditorPlacement.parse(params) do
+    case Placing.parse(params) do
       {:ok, target} ->
-        Intent.notify({:edit, &EditorPlacement.place(&1, &2, armed, target, insert?), :follow})
+        Intent.notify({:edit, &Placing.place(&1, &2, armed, target, insert?), :follow})
 
       :error ->
         Intent.notify({:flash, :error, Messages.refused(:invalid)})
@@ -309,7 +303,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
       <.surface
         target={@myself}
         geometry_json={@geometry_json}
-        armed_json={Jason.encode!(EditorGeometry.armed(@armed, @session.ctx))}
+        armed_json={Jason.encode!(Geometry.armed(@armed, @session.ctx))}
         insert?={@insert?}
         editor_mode={@editor_mode}
         loading?={@loading?}
@@ -344,7 +338,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   end
 
   # The palette's alteration of a dropped note, if a modifier was held.
-  defp alter(params), do: EditorPalette.alter(to_string(params["alter"]))
+  defp alter(params), do: Arming.alter(to_string(params["alter"]))
 
   # What was under a right-click; the browser sends none off the notes.
   defp clicked_id(%{"id" => id}) when is_binary(id), do: id

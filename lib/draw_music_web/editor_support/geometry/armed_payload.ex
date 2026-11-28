@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.EditorGeometry.ArmedPayload do
+defmodule DrawMusicWeb.EditorSupport.Geometry.ArmedPayload do
   @moduledoc """
   The armed palette item as the browser hook needs it (sent as JSON in
   `data-armed`): what it is, the glyph to draw as the cursor (nil for the
@@ -8,7 +8,7 @@ defmodule DrawMusicWeb.EditorGeometry.ArmedPayload do
   whole.
   """
 
-  alias DrawMusicWeb.EditorGeometry.ChordShape
+  alias DrawMusicWeb.EditorSupport.Geometry.ChordShape
 
   @derive Jason.Encoder
   @enforce_keys [:kind, :value, :dots, :grid, :ticks]

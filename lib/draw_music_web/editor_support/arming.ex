@@ -1,6 +1,6 @@
-defmodule DrawMusicWeb.EditorPalette do
+defmodule DrawMusicWeb.EditorSupport.Arming do
   @moduledoc """
-  The palette's state: what is armed for placing (a `DrawMusicWeb.Armed`,
+  The palette's state: what is armed for placing (a `DrawMusicWeb.EditorSupport.Armed`,
   or nil), and whether the duration row shows notes or rests.
 
   Event params come from the browser, so values are only ever looked up,
@@ -9,7 +9,7 @@ defmodule DrawMusicWeb.EditorPalette do
 
   alias DrawMusic.Engraving.Smufl
   alias DrawMusic.Music.{Chords, Context, Duration}
-  alias DrawMusicWeb.Armed
+  alias DrawMusicWeb.EditorSupport.Armed
 
   @values Map.new(Duration.values(), &{Atom.to_string(&1), &1})
   @qualities Map.new(Chords.qualities(), &{Atom.to_string(&1), &1})

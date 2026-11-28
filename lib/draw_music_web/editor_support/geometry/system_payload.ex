@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.EditorGeometry.SystemPayload do
+defmodule DrawMusicWeb.EditorSupport.Geometry.SystemPayload do
   @moduledoc "One system as the browser hook needs it: where it sits and its measures."
 
   alias DrawMusic.Engraving.MeasureGeometry

@@ -1,5 +1,5 @@
 // Where the arrow keys move the insertion cursor, with nothing selected,
-// from the geometry the server sends (EditorGeometry). Pure functions: no
+// from the geometry the server sends (EditorSupport.Geometry). Pure functions: no
 // DOM. Each returns the new tick, or null when the cursor can't go that way.
 //
 //   ← / →           to the previous or next place a note or rest starts,

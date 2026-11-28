@@ -1,7 +1,7 @@
-defmodule DrawMusicWeb.EditorGeometry.ChordShape do
+defmodule DrawMusicWeb.EditorSupport.Geometry.ChordShape do
   @moduledoc """
   An armed chord as the browser hook needs it to preview the chord while
-  placing (part of `DrawMusicWeb.EditorGeometry.ArmedPayload`):
+  placing (part of `DrawMusicWeb.EditorSupport.Geometry.ArmedPayload`):
 
     * `:quality` — `tones` are `[letter steps, semitones]` above whatever
       root the pointer is on;

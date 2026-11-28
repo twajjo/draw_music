@@ -1,7 +1,7 @@
 // Overlay's placement zones (plans/overlay-zones.md): a bar is divided
 // into the places the armed item can start, `grid` ticks apart (the
 // server's Context.zone_ticks), and a click lands on the start of the zone
-// under the pointer. Pure functions over the geometry (EditorGeometry.encode).
+// under the pointer. Pure functions over the geometry (EditorSupport.Geometry.encode).
 
 import {xAt} from "./geometry"
 

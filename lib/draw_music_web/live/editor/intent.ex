@@ -65,7 +65,7 @@ defmodule DrawMusicWeb.Editor.Intent do
 
   @typedoc "Changed palette state: any of `armed`, `row_kind` and `insert?`."
   @type palette_changes :: %{
-          optional(:armed) => DrawMusicWeb.Armed.t() | nil,
+          optional(:armed) => DrawMusicWeb.EditorSupport.Armed.t() | nil,
           optional(:row_kind) => :note | :rest,
           optional(:insert?) => boolean()
         }

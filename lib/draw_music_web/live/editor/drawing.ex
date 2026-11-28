@@ -7,7 +7,7 @@ defmodule DrawMusicWeb.Editor.Drawing do
     * `pieces`: it drawn, with the user's reading aids
       (`DrawMusicWeb.Score.Svg.pieces/2`);
     * `geometry_json`: where things are, for the score's hook
-      (`DrawMusicWeb.EditorGeometry.encode/2`, as JSON);
+      (`DrawMusicWeb.EditorSupport.Geometry.encode/2`, as JSON);
     * `loading?`: whether it is still the placeholder shown until the score
       is engraved;
     * `key_suggestion`: better keys for the score
@@ -18,7 +18,8 @@ defmodule DrawMusicWeb.Editor.Drawing do
   alias DrawMusic.Engraving.{Engraved, Layout}
   alias DrawMusic.Music.{Context, KeySuggestion, Score}
   alias DrawMusicWeb.Editor.View
-  alias DrawMusicWeb.{EditorGeometry, ReadingAids, ScoreComponents}
+  alias DrawMusicWeb.EditorSupport.Geometry
+  alias DrawMusicWeb.{ReadingAids, ScoreComponents}
   alias DrawMusicWeb.Score.Svg
 
   # The preferences drawn into the pieces.
@@ -63,7 +64,7 @@ defmodule DrawMusicWeb.Editor.Drawing do
     %__MODULE__{
       engraved: engraved,
       pieces: pieces(engraved, Keyword.fetch!(opts, :user), view),
-      geometry_json: Jason.encode!(EditorGeometry.encode(engraved, ctx)),
+      geometry_json: Jason.encode!(Geometry.encode(engraved, ctx)),
       loading?: Keyword.get(opts, :loading?, false),
       key_suggestion: KeySuggestion.suggest(score, {ctx.sf, ctx.mode})
     }

@@ -4,8 +4,9 @@ defmodule DrawMusicWeb.Editor.PaletteTest do
   import Phoenix.LiveViewTest
 
   alias DrawMusic.Music.{Context, Score, Session}
-  alias DrawMusicWeb.{Armed, ComponentHostLive}
+  alias DrawMusicWeb.ComponentHostLive
   alias DrawMusicWeb.Editor.Palette
+  alias DrawMusicWeb.EditorSupport.Armed
 
   setup :register_and_log_in_user
 

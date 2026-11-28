@@ -8,7 +8,7 @@ defmodule DrawMusicWeb.Palette.EditTools do
   select all, undo and redo.
 
   A click arms a piece, and it stays armed until another is picked; the
-  armed state lives on the server (see `DrawMusicWeb.EditorPalette`).
+  armed state lives on the server (see `DrawMusicWeb.EditorSupport.Arming`).
   """
 
   use Phoenix.Component
@@ -19,7 +19,8 @@ defmodule DrawMusicWeb.Palette.EditTools do
 
   alias DrawMusic.Engraving.Smufl
   alias DrawMusic.Music.{Chords, KeySuggestion}
-  alias DrawMusicWeb.{Dropdown, EditorPalette}
+  alias DrawMusicWeb.Dropdown
+  alias DrawMusicWeb.EditorSupport.Arming
   alias Phoenix.LiveView.JS
 
   @values [
@@ -255,7 +256,7 @@ defmodule DrawMusicWeb.Palette.EditTools do
   end
 
   defp dot_title(armed) do
-    case EditorPalette.dottable?(armed) do
+    case Arming.dottable?(armed) do
       true -> "Dotted (.)"
       false -> "A 256th can't be dotted"
     end
@@ -377,7 +378,7 @@ defmodule DrawMusicWeb.Palette.EditTools do
         event="toggle_dot"
         title={dot_title(@armed)}
         pressed={@armed != nil and Map.get(@armed, :dots, 0) > 0}
-        disabled={!EditorPalette.dottable?(@armed)}
+        disabled={!Arming.dottable?(@armed)}
         glyph={:augmentationDot}
         target={@target}
       />

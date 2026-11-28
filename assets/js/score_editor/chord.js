@@ -1,6 +1,6 @@
 // The armed chord at a pointer position, for the placement preview: its
 // notes ({step, alter, midi}, lowest first) and its name ("Cm", "ii · Dm").
-// The shape comes from the server (EditorGeometry.ChordShape). Pure
+// The shape comes from the server (EditorSupport.Geometry.ChordShape). Pure
 // functions: no DOM.
 
 import {keyAlter, pitchOf} from "./geometry"

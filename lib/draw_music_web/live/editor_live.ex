@@ -12,7 +12,7 @@ defmodule DrawMusicWeb.EditorLive do
   undo/redo, unsaved changes); the palette state (armed item, note/rest
   row, Insert mode) is kept beside it. Every edit goes through
   `DrawMusicWeb.EditorLive.Edit`; the edits themselves are built by
-  `DrawMusicWeb.EditorCommands` and `DrawMusicWeb.EditorPlacement`.
+  `DrawMusicWeb.EditorCommands` and `DrawMusicWeb.EditorSupport.Placing`.
 
   The components report their results as messages. This module takes the
   editing ones; two `:handle_info` hooks take the rest first:
@@ -29,14 +29,8 @@ defmodule DrawMusicWeb.EditorLive do
   alias DrawMusic.Accounts
   alias DrawMusic.Music.{Context, Session}
 
-  alias DrawMusicWeb.{
-    DetailsDialog,
-    EditorPalette,
-    EditorSettings,
-    LayoutToggle,
-    PaperToggle,
-    VersionLookup
-  }
+  alias DrawMusicWeb.{DetailsDialog, EditorSettings, LayoutToggle, PaperToggle, VersionLookup}
+  alias DrawMusicWeb.EditorSupport.Arming
 
   alias DrawMusicWeb.Help.Shortcuts
 
@@ -190,7 +184,7 @@ defmodule DrawMusicWeb.EditorLive do
         armed={@palette.armed}
         row_kind={@palette.row_kind}
         insert?={@palette.insert?}
-        beat={EditorPalette.beat(@session.ctx)}
+        beat={Arming.beat(@session.ctx)}
         selection={Session.selection_ids(@session)}
         can_undo?={@session.undo != []}
         can_redo?={@session.redo != []}
