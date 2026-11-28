@@ -3,7 +3,7 @@ defmodule DrawMusicWeb.Editor.SettingsDialog do
   The score's settings: key, time signature, tempo, pickup and instrument.
 
   A standalone LiveComponent: it owns its form and checks it (see
-  `DrawMusicWeb.EditorSettings.validate/1`). The editor applies settings
+  `DrawMusicWeb.EditorSupport.Settings.validate/1`). The editor applies settings
   that pass, so they can be undone with the rest of the score's changes.
 
   ## Inputs
@@ -25,13 +25,13 @@ defmodule DrawMusicWeb.Editor.SettingsDialog do
 
   alias DrawMusic.Music.Context
   alias DrawMusicWeb.Editor.Intent
-  alias DrawMusicWeb.EditorSettings
+  alias DrawMusicWeb.EditorSupport.Settings
 
   @impl true
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
           {:noreply, Phoenix.LiveView.Socket.t()}
   def handle_event("apply", %{"settings" => params}, socket) do
-    case EditorSettings.validate(params) do
+    case Settings.validate(params) do
       {:ok, key, fields} ->
         Intent.notify({:settings, key, fields})
         {:noreply, socket}
@@ -50,7 +50,7 @@ defmodule DrawMusicWeb.Editor.SettingsDialog do
   # words can be printed and the BPM it suggests); nothing is checked
   # until Apply.
   def handle_event("change", %{"settings" => params} = event, socket) do
-    form = to_form(EditorSettings.follow(params, event["_target"] || []), as: :settings)
+    form = to_form(Settings.follow(params, event["_target"] || []), as: :settings)
     {:noreply, assign(socket, :form, form)}
   end
 
@@ -103,7 +103,7 @@ defmodule DrawMusicWeb.Editor.SettingsDialog do
      socket
      |> assign(:id, assigns.id)
      |> assign_new(:form, fn ->
-       to_form(EditorSettings.params(ctx, tempo_text, instrument), as: :settings)
+       to_form(Settings.params(ctx, tempo_text, instrument), as: :settings)
      end)}
   end
 

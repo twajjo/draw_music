@@ -1,24 +1,24 @@
-defmodule DrawMusicWeb.EditorSettingsApplyTest do
+defmodule DrawMusicWeb.EditorSupport.SettingsApplyTest do
   use ExUnit.Case, async: true
 
   alias DrawMusic.Music.{Context, Note, Score, Session}
-  alias DrawMusicWeb.EditorSettings
+  alias DrawMusicWeb.EditorSupport.Settings
 
   test "a new tempo leaves the score alone" do
     session = clashing_session()
 
-    assert {:ok, changed} = EditorSettings.apply(session, %{tempo_bpm: 60})
+    assert {:ok, changed} = Settings.apply(session, %{tempo_bpm: 60})
     assert changed.ctx.tempo_bpm == 60
     assert changed.score == session.score
   end
 
   test "the tempo change can be undone" do
-    {:ok, changed} = EditorSettings.apply(clashing_session(), %{tempo_bpm: 60})
+    {:ok, changed} = Settings.apply(clashing_session(), %{tempo_bpm: 60})
     assert Session.undo(changed).ctx.tempo_bpm == %Context{}.tempo_bpm
   end
 
   test "a new time signature still re-flows the bars, and reports what blocks it" do
-    assert {:error, :overlap} = EditorSettings.apply(clashing_session(), %{time_num: 3})
+    assert {:error, :overlap} = Settings.apply(clashing_session(), %{time_num: 3})
   end
 
   # A half and a quarter starting together in one voice: a score the bars

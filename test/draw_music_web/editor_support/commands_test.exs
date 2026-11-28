@@ -1,8 +1,8 @@
-defmodule DrawMusicWeb.EditorCommandsTest do
+defmodule DrawMusicWeb.EditorSupport.CommandsTest do
   use ExUnit.Case, async: true
 
   alias DrawMusic.Music.{Context, Editing, Note, Rest, Score}
-  alias DrawMusicWeb.EditorCommands
+  alias DrawMusicWeb.EditorSupport.Commands
 
   @ctx %Context{}
 
@@ -19,22 +19,22 @@ defmodule DrawMusicWeb.EditorCommandsTest do
 
   describe "toggle_dots/1" do
     test "dots notes and rests that aren't all dotted", %{score: score, c4: c4, rest: rest} do
-      edit = EditorCommands.toggle_dots([c4.id, rest.id, "tempo-mark-id"])
+      edit = Commands.toggle_dots([c4.id, rest.id, "tempo-mark-id"])
       assert {:ok, dotted} = edit.(score, @ctx)
       assert event(dotted, c4.id).dots == 1
       assert event(dotted, rest.id).dots == 1
     end
 
     test "takes the dots off when every one has one", %{score: score, c4: c4} do
-      {:ok, dotted} = EditorCommands.toggle_dots([c4.id]).(score, @ctx)
-      assert {:ok, undotted} = EditorCommands.toggle_dots([c4.id]).(dotted, @ctx)
+      {:ok, dotted} = Commands.toggle_dots([c4.id]).(score, @ctx)
+      assert {:ok, undotted} = Commands.toggle_dots([c4.id]).(dotted, @ctx)
       assert event(undotted, c4.id).dots == 0
     end
   end
 
   describe "set_alter/2" do
     test "changes the notes and leaves rests alone", %{score: score, c4: c4, e4: e4, rest: rest} do
-      edit = EditorCommands.set_alter([c4.id, rest.id], 1)
+      edit = Commands.set_alter([c4.id, rest.id], 1)
       assert {:ok, sharpened} = edit.(score, @ctx)
 
       assert event(sharpened, c4.id).alter == 1
@@ -50,21 +50,21 @@ defmodule DrawMusicWeb.EditorCommandsTest do
 
     test "Insert goes ahead of the selection, which moves right",
          %{score: score, clipboard: clipboard, e4: e4} do
-      edit = EditorCommands.paste(clipboard, 1920, true, [e4.id])
+      edit = Commands.paste(clipboard, 1920, true, [e4.id])
       assert {:ok, pasted, _ids} = edit.(score, @ctx)
       assert notes(pasted) == [{0, 28}, {1920, 28}, {2880, 30}]
     end
 
     test "Overlay replaces the selection; nothing moves",
          %{score: score, clipboard: clipboard, e4: e4} do
-      edit = EditorCommands.paste(clipboard, 1920, false, [e4.id])
+      edit = Commands.paste(clipboard, 1920, false, [e4.id])
       assert {:ok, pasted, _ids} = edit.(score, @ctx)
       assert notes(pasted) == [{0, 28}, {1920, 28}]
     end
 
     test "Overlay with nothing selected overwrites the clipboard's length from the tick",
          %{score: score, clipboard: clipboard} do
-      edit = EditorCommands.paste(clipboard, 1440, false, [])
+      edit = Commands.paste(clipboard, 1440, false, [])
       assert {:ok, pasted, _ids} = edit.(score, @ctx)
       # E4 starts inside the pasted quarter (1440 to 2400), so it goes.
       assert notes(pasted) == [{0, 28}, {1440, 28}]

@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.EditorSaving do
+defmodule DrawMusicWeb.EditorSupport.Saving do
   @moduledoc """
   What the editor needs to save a score: the name a new draft starts with,
   the composition a "Save as" starts from, and how a refused save is told

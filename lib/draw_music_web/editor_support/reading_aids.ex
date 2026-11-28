@@ -1,7 +1,7 @@
-defmodule DrawMusicWeb.ReadingAids do
+defmodule DrawMusicWeb.EditorSupport.ReadingAids do
   @moduledoc """
   The reading aids the editor draws on the score for a user who wants them
-  (preferences on `DrawMusic.Accounts.User`), as `DrawMusicWeb.ReadingAid`
+  (preferences on `DrawMusic.Accounts.User`), as `DrawMusicWeb.EditorSupport.ReadingAid`
   labels added to each system's items.
 
   The editor alone calls this, on its own copy of the engraving. Exports
@@ -20,7 +20,7 @@ defmodule DrawMusicWeb.ReadingAids do
 
   alias DrawMusic.Accounts.User
   alias DrawMusic.Engraving.{Engraved, Glyph, Staff, System}
-  alias DrawMusicWeb.ReadingAid
+  alias DrawMusicWeb.EditorSupport.ReadingAid
 
   @letters ~w(C D E F G A B)
   @signs %{-2 => "𝄫", -1 => "♭", 1 => "♯", 2 => "𝄪"}

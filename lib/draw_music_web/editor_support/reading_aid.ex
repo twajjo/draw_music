@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.ReadingAid do
+defmodule DrawMusicWeb.EditorSupport.ReadingAid do
   @moduledoc """
   A reading aid's label drawn on the editor's score: a tiny letter at `x`,
   `y` (staff spaces, in its system's coordinates). `kind` says what it names:
@@ -7,7 +7,7 @@ defmodule DrawMusicWeb.ReadingAid do
   A note's name carries its note's id as `note_id`; `shown` says when it is
   drawn: `:always`, or `:when_selected` (only while its note is selected).
 
-  Only the editor draws these (see `DrawMusicWeb.ReadingAids`); they are never
+  Only the editor draws these (see `DrawMusicWeb.EditorSupport.ReadingAids`); they are never
   part of the engraving, so exported sheet music never has them.
   """
 

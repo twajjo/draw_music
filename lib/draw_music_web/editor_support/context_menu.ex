@@ -1,4 +1,4 @@
-defmodule DrawMusicWeb.ContextMenu do
+defmodule DrawMusicWeb.EditorSupport.ContextMenu do
   @moduledoc """
   An open right-click menu: the note or rest it acts on (`id`; none for a
   selection), the events its actions apply to (`ids`: the whole selection

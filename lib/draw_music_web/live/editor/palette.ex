@@ -47,8 +47,8 @@ defmodule DrawMusicWeb.Editor.Palette do
 
   alias DrawMusic.Music.{KeyFit, KeySuggestion, Session, TempoEditing, Timeline}
   alias DrawMusicWeb.Editor.Intent
-  alias DrawMusicWeb.EditorCommands
   alias DrawMusicWeb.EditorSupport.Arming
+  alias DrawMusicWeb.EditorSupport.Commands
 
   # What an input left out defaults to.
   @defaults %{
@@ -115,7 +115,7 @@ defmodule DrawMusicWeb.Editor.Palette do
         :ok
 
       {{:ok, chord}, nil, [_ | _] = ids} ->
-        Intent.notify({:edit, EditorCommands.chordify(ids, chord), :select})
+        Intent.notify({:edit, Commands.chordify(ids, chord), :select})
 
       {{:ok, chord}, armed, _selection} ->
         Intent.notify({:palette, %{armed: Arming.arm_chord(armed, chord)}})
@@ -169,7 +169,7 @@ defmodule DrawMusicWeb.Editor.Palette do
         :ok
 
       {alter, nil} ->
-        Intent.notify({:edit, EditorCommands.set_alter(selection, alter)})
+        Intent.notify({:edit, Commands.set_alter(selection, alter)})
 
       {alter, armed} ->
         Intent.notify({:palette, %{armed: Arming.set_accidental(armed, alter)}})
@@ -185,7 +185,7 @@ defmodule DrawMusicWeb.Editor.Palette do
 
   # With nothing armed, the dot changes the selection.
   def handle_event("toggle_dot", _params, %{assigns: %{armed: nil}} = socket) do
-    Intent.notify({:edit, EditorCommands.toggle_dots(socket.assigns.selection)})
+    Intent.notify({:edit, Commands.toggle_dots(socket.assigns.selection)})
     {:noreply, socket}
   end
 

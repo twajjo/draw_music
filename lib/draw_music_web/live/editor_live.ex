@@ -4,7 +4,7 @@ defmodule DrawMusicWeb.EditorLive do
   page-style systems) to start with; the palette switches it for the
   session (`DrawMusicWeb.Editor.View`). `:show` opens a saved version;
   `:new` (the main page) starts a blank, unsaved composition
-  (`DrawMusicWeb.VersionLookup.open/3`). The score is drawn by
+  (`DrawMusicWeb.EditorSupport.VersionLookup.open/3`). The score is drawn by
   `DrawMusicWeb.Editor.Drawing`; a refused edit's message comes from
   `DrawMusicWeb.Editor.Messages`.
 
@@ -12,7 +12,7 @@ defmodule DrawMusicWeb.EditorLive do
   undo/redo, unsaved changes); the palette state (armed item, note/rest
   row, Insert mode) is kept beside it. Every edit goes through
   `DrawMusicWeb.EditorLive.Edit`; the edits themselves are built by
-  `DrawMusicWeb.EditorCommands` and `DrawMusicWeb.EditorSupport.Placing`.
+  `DrawMusicWeb.EditorSupport.Commands` and `DrawMusicWeb.EditorSupport.Placing`.
 
   The components report their results as messages. This module takes the
   editing ones; two `:handle_info` hooks take the rest first:
@@ -29,8 +29,9 @@ defmodule DrawMusicWeb.EditorLive do
   alias DrawMusic.Accounts
   alias DrawMusic.Music.{Context, Session}
 
-  alias DrawMusicWeb.{DetailsDialog, EditorSettings, LayoutToggle, PaperToggle, VersionLookup}
+  alias DrawMusicWeb.{DetailsDialog, LayoutToggle, PaperToggle}
   alias DrawMusicWeb.EditorSupport.Arming
+  alias DrawMusicWeb.EditorSupport.{Settings, VersionLookup}
 
   alias DrawMusicWeb.Help.Shortcuts
 
@@ -222,7 +223,7 @@ defmodule DrawMusicWeb.EditorLive do
             id="saving"
             scope={@current_scope}
             version={@version}
-            version_attrs={EditorSettings.version_attrs(@session, @extras)}
+            version_attrs={Settings.version_attrs(@session, @extras)}
             dirty?={@session.dirty?}
           />
         </:trailing>

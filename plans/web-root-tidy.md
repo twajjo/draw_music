@@ -62,7 +62,7 @@ A new DrawMusic-specific web module goes into the folder for its subject
   module by its last name (`alias DrawMusicWeb.Score.Svg`), never the
   namespace: `Score` alone is the music score (`DrawMusic.Music.Score`)
   across the editor. `Score.Export`'s font path gained a `../`.
-- **PR 3, `editor_support/`, the palette and placing (in review):**
+- **PR 3, `editor_support/`, the palette and placing (done, #88):**
   `EditorSupport.Armed`, `.Arming` (was `EditorPalette`), `.Placing` (was
   `EditorPlacement`), `.PlacementTarget`, `.Geometry` and
   `.Geometry.ArmedPayload` and the other payloads; their tests moved to
@@ -70,3 +70,7 @@ A new DrawMusic-specific web module goes into the folder for its subject
   `Palette` and `Placement`: leaf aliases would clash with the palette
   component (`Editor.Palette`, the `Palette.*` function components) and
   `DrawMusic.Music.Placement`.
+- **PR 4, `editor_support/`, the rest (in review):** `EditorSupport.Commands`,
+  `.Settings`, `.Saving`, `.ContextMenu`, `.TempoForm`, `.TempoTarget`,
+  `.ReadingAid`, `.ReadingAids`, `.VersionLookup`, as planned; their tests
+  moved to `test/draw_music_web/editor_support/`.
