@@ -17,7 +17,8 @@ defmodule DrawMusic.Music.Editing.Time do
     Score,
     Spans,
     Ties,
-    Timeline
+    Timeline,
+    Wall
   }
 
   alias DrawMusic.Music.Editing.Rebuild
@@ -51,9 +52,12 @@ defmodule DrawMusic.Music.Editing.Time do
   later event on that staff moves left by the time emptied before it. Time
   another voice on the staff still sounds (with a note or a placed rest) is
   not a gap. Deleting a filler rest closes its gap.
+
+  With a `wall`, only music before it moves left: what is at or after it
+  stays, and the time freed before it is filled with rests.
   """
-  @spec delete(Score.t(), Context.t(), [Editing.id()]) :: Editing.result()
-  def delete(%Score{} = score, %Context{} = ctx, ids) do
+  @spec delete(Score.t(), Context.t(), [Editing.id()], Wall.t() | nil) :: Editing.result()
+  def delete(%Score{} = score, %Context{} = ctx, ids, wall \\ nil) do
     {gone, kept} = Entry.select(Timeline.flatten(score, ctx), ids)
 
     gaps =
@@ -65,13 +69,17 @@ defmodule DrawMusic.Music.Editing.Time do
       end)
 
     shifted =
-      Enum.map(kept, fn entry ->
-        closed =
-          for {from, to} <- Map.get(gaps, entry.event.staff, []), to <= entry.start do
-            to - from
-          end
+      Enum.map(kept, fn
+        entry when not is_nil(wall) and entry.start >= wall.at_tick ->
+          entry
 
-        %{entry | start: entry.start - Enum.sum(closed)}
+        entry ->
+          closed =
+            for {from, to} <- Map.get(gaps, entry.event.staff, []), to <= entry.start do
+              to - from
+            end
+
+          %{entry | start: entry.start - Enum.sum(closed)}
       end)
 
     Rebuild.rebuild(score, ctx, Ties.merge(shifted))
@@ -102,27 +110,36 @@ defmodule DrawMusic.Music.Editing.Time do
   touch. Filler rests don't move: the gaps between moved events move with
   them, and trailing filler shrinks, so bars are appended only when notes
   or placed rests run past the last one. The other staff is untouched.
+
+  With a `wall`, only music before it moves: what is at or after it stays,
+  and what would be pushed past it is refused (`:locked_full`) or dropped,
+  as the wall says.
   """
-  @spec insert_time(Score.t(), Context.t(), non_neg_integer(), pos_integer(), Note.staff()) ::
-          Editing.result()
-  def insert_time(%Score{} = score, %Context{} = ctx, at, ticks, staff)
+  @spec insert_time(
+          Score.t(),
+          Context.t(),
+          non_neg_integer(),
+          pos_integer(),
+          Note.staff(),
+          Wall.t() | nil
+        ) :: Editing.result()
+  def insert_time(%Score{} = score, %Context{} = ctx, at, ticks, staff, wall \\ nil)
       when is_integer(at) and at >= 0 and is_integer(ticks) and ticks > 0 do
-    entries =
+    {moved, still} =
       score
       |> Timeline.flatten(ctx)
       |> Enum.reject(&Fillers.filler?/1)
-      |> Enum.flat_map(fn
-        %{event: %{staff: ^staff}} = entry when entry.start >= at ->
-          [%{entry | start: entry.start + ticks}]
-
-        %{event: %{staff: ^staff}} = entry when entry.start + entry.ticks > at ->
-          split_at(entry, at, ticks)
-
-        entry ->
-          [entry]
+      |> Enum.reduce({[], []}, fn entry, {moved, still} ->
+        case shifted_by_insert(entry, staff, at, ticks, wall) do
+          {:moves, pieces} -> {pieces ++ moved, still}
+          {:split, head, tail} -> {[tail | moved], [head | still]}
+          :stays -> {moved, [entry | still]}
+        end
       end)
 
-    Rebuild.rebuild(score, ctx, Ties.merge(entries))
+    with {:ok, moved} <- hold(moved, wall) do
+      Rebuild.rebuild(score, ctx, Ties.merge(still ++ moved))
+    end
   end
 
   @doc """
@@ -218,6 +235,48 @@ defmodule DrawMusic.Music.Editing.Time do
       entry
     end
   end
+
+  # Moved music meeting a wall: nothing reaches past it, or the edit is
+  # refused; with `:drop`, what is past it goes and what straddles it is
+  # cut there (untied).
+  defp hold(moved, nil), do: {:ok, moved}
+
+  defp hold(moved, %Wall{at_tick: wall_tick, overflow: :refuse}) do
+    if Enum.any?(moved, &(Entry.end_tick(&1) > wall_tick)),
+      do: {:error, :locked_full},
+      else: {:ok, moved}
+  end
+
+  defp hold(moved, %Wall{at_tick: wall_tick, overflow: :drop}) do
+    {:ok,
+     for entry <- moved, entry.start < wall_tick do
+       if Entry.end_tick(entry) > wall_tick,
+         do: %{entry | ticks: wall_tick - entry.start, event: Ties.put(entry.event, nil)},
+         else: entry
+     end}
+  end
+
+  # What inserting time does to an entry: on another staff, before `at`, or
+  # at or past the wall, it stays; one sounding across `at` is split, its
+  # tail moving; one starting at or after `at` moves.
+  defp shifted_by_insert(%{event: %{staff: staff}} = entry, staff, at, ticks, wall) do
+    cond do
+      wall && entry.start >= wall.at_tick ->
+        :stays
+
+      entry.start >= at ->
+        {:moves, [%{entry | start: entry.start + ticks}]}
+
+      Entry.end_tick(entry) > at ->
+        [head, tail] = split_at(entry, at, ticks)
+        {:split, head, tail}
+
+      true ->
+        :stays
+    end
+  end
+
+  defp shifted_by_insert(_entry, _staff, _at, _ticks, _wall), do: :stays
 
   # Head up to `at` (keeping the id), tail moved `gap` later with a fresh id
   # and whatever tie the event had.

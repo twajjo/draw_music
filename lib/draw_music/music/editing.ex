@@ -22,7 +22,9 @@ defmodule DrawMusic.Music.Editing do
 
   Error reasons: `:no_such_measure`, `:measure_full`, `:overlap`,
   `:duplicate`, `:out_of_range`, `:before_start`, `:not_found`,
-  `:not_tieable`, `:last_measure`, `:unrepresentable`, `:pickup_bar`.
+  `:not_tieable`, `:last_measure`, `:unrepresentable`, `:pickup_bar`,
+  `:locked_full` (music would be pushed past a locked run's wall, see
+  `DrawMusic.Music.Wall`).
 
   This module is the front: each edit is done by the module for its kind,
   and every edit ends through `DrawMusic.Music.Editing.Rebuild`:
@@ -38,7 +40,18 @@ defmodule DrawMusic.Music.Editing do
     * filler rests: `DrawMusic.Music.Fillers`.
   """
 
-  alias DrawMusic.Music.{Clipboard, Context, Duration, Fillers, Note, Placement, Score, Ties}
+  alias DrawMusic.Music.{
+    Clipboard,
+    Context,
+    Duration,
+    Fillers,
+    Note,
+    Placement,
+    Score,
+    Ties,
+    Wall
+  }
+
   alias DrawMusic.Music.Editing.{ChordEdits, Measures, Moves, Pitches, Place, Time, Values}
 
   @typedoc "Why an edit was refused (see the module doc)."
@@ -54,6 +67,7 @@ defmodule DrawMusic.Music.Editing do
           | :last_measure
           | :unrepresentable
           | :pickup_bar
+          | :locked_full
 
   @type result :: {:ok, Score.t()} | {:error, reason()}
   @type id :: Ecto.UUID.t()
@@ -85,9 +99,9 @@ defmodule DrawMusic.Music.Editing do
   @spec copy(Score.t(), Context.t(), [id()]) :: Clipboard.t()
   defdelegate copy(score, ctx, ids), to: Clipboard
 
-  @doc "Deletes events, closing their gaps (see `DrawMusic.Music.Editing.Time.delete/3`)."
-  @spec delete(Score.t(), Context.t(), [id()]) :: result()
-  defdelegate delete(score, ctx, ids), to: Time
+  @doc "Deletes events, closing their gaps (see `DrawMusic.Music.Editing.Time.delete/4`)."
+  @spec delete(Score.t(), Context.t(), [id()], Wall.t() | nil) :: result()
+  defdelegate delete(score, ctx, ids, wall \\ nil), to: Time
 
   @doc "Deletes a bar (see `DrawMusic.Music.Editing.Measures.delete_measure/3`)."
   @spec delete_measure(Score.t(), Context.t(), non_neg_integer()) :: result()
@@ -106,10 +120,16 @@ defmodule DrawMusic.Music.Editing do
           non_neg_integer()
   defdelegate insert_point(score, ctx, staff, at), to: Time
 
-  @doc "Inserts time on a staff (see `DrawMusic.Music.Editing.Time.insert_time/5`)."
-  @spec insert_time(Score.t(), Context.t(), non_neg_integer(), pos_integer(), Note.staff()) ::
-          result()
-  defdelegate insert_time(score, ctx, at, ticks, staff), to: Time
+  @doc "Inserts time on a staff (see `DrawMusic.Music.Editing.Time.insert_time/6`)."
+  @spec insert_time(
+          Score.t(),
+          Context.t(),
+          non_neg_integer(),
+          pos_integer(),
+          Note.staff(),
+          Wall.t() | nil
+        ) :: result()
+  defdelegate insert_time(score, ctx, at, ticks, staff, wall \\ nil), to: Time
 
   @doc "Moves notes along the scale (see `DrawMusic.Music.Editing.Pitches.move_steps/4`)."
   @spec move_steps(Score.t(), Context.t(), [id()], integer()) :: result()
