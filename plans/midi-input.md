@@ -39,8 +39,10 @@ breaks it into small PRs.
   `components/palette/`, and components own their events and JS. The MIDI
   menu is its own LiveComponent (`Editor.MidiMenu`) with a colocated hook
   that owns Web MIDI; it reports entries to the editor as intents.
-- **The web root is tidy:** the pure entry logic goes in the music domain
-  (`DrawMusic.Music.KeyEntry`); web helpers go under `editor_support/`.
+- **The web root is tidy:** web helpers go under `editor_support/`. The
+  entry logic is `DrawMusicWeb.EditorSupport.KeyEntry`, beside
+  `EditorSupport.Placing`, whose Insert, Overlay and bar-adding rules it
+  reuses (not in the music domain, as first planned).
 - **Units in names:** `held_ms`, `window_ms`, and so on.
 
 ## PRs
@@ -48,7 +50,7 @@ breaks it into small PRs.
 1. **The preference:** `users.midi_length` (`:picked` default, `:held`),
    a migration, the user's preferences changeset, and a "MIDI key length"
    control in the Preferences form. Tests: the changeset, the form.
-2. **`DrawMusic.Music.KeyEntry`, pure:** from MIDI numbers, the length
+2. **`EditorSupport.KeyEntry`, no socket:** from MIDI numbers, the length
    (picked `{value, dots}` or `held_ms`), the row (notes or rests) and the
    context, the placements to make: spelling, the staff split, a chord per
    staff, the held length quantised with the tempo at the cursor. Tests
@@ -73,7 +75,13 @@ breaks it into small PRs.
 
 ## Status
 
-- **PR 1, the preference (in review):** `users.midi_length` (`:picked` by
+- **PR 1, the preference (done, #94):** `users.midi_length` (`:picked` by
   default, `:held`), in `User.preferences_changeset/2` and a "Note entry"
   section of the Preferences form. PR 4 mentions the MIDI menu's session
   switch in that section's subtitle once the menu exists.
+- **PR 2, `KeyEntry` (in review):** `edit/5` (an edit for one key press
+  or chord: spelled, split at middle C, a chord per staff, a rest on the
+  treble staff on the rest row; it reports the placed ids), `held/2` (held
+  milliseconds at a tempo, rounded from a whole note to a 16th), `picked/1`.
+  `Placing.place_pitches/6` places given pitches with `place/5`'s rules,
+  which now share a `prepare` step.

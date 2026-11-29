@@ -364,6 +364,7 @@ Pedagogical reference: *Music Moves for Piano, Read & Write Book 1* (Marilyn Low
       - The playback instrument vs the version's instrument, and "Set selection to version Instrument".
       - Score paper: your default in Settings, and a composition's own in Details. It is separate from the interface theme.
       - Where things live: Settings and Import in the top bar, Account (email, password) and the interface theme in the account menu.
+13. **Add-on: entering notes from the computer keyboard** (requested 2026-11-28; after feature complete): a keyboard method for note entry, beside the mouse and a MIDI keyboard. Not designed yet: once the phases above are done, interview the user about how it should work, then plan it.
 
 ## Verification
 - **`mix test`:**
