@@ -156,7 +156,7 @@ defmodule DrawMusicWeb.EditorLive.Versions do
     |> assign(:session, Session.saved(socket.assigns.session))
     |> KeepDraft.forget()
     |> put_flash(:info, message)
-    |> push_navigate(to: version_path(saved.key.composition.id, saved.key, saved.number))
+    |> push_navigate(to: version_path(saved.key.composition.id, saved.key, saved))
   end
 
   # The marking and instrument live beside the session; changing them is

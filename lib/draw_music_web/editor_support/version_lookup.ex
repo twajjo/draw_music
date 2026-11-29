@@ -1,6 +1,8 @@
 defmodule DrawMusicWeb.EditorSupport.VersionLookup do
   @moduledoc """
-  Finds the version a `/compositions/:id/:key/v/:number` path names, among
+  Finds the version a `/compositions/:id/:key/v/:number` path names (or
+  `/compositions/:id/:key/:arrangement/v/:number`, for an arrangement with
+  its own slug), among
   the signed-in user's compositions, or the blank draft the main page
   opens (`open/3`). An unknown key slug, a malformed number or someone
   else's composition all raise `Ecto.NoResultsError`, which Phoenix
@@ -16,11 +18,11 @@ defmodule DrawMusicWeb.EditorSupport.VersionLookup do
 
   @doc "The version a path names (see the moduledoc)."
   @spec fetch!(DrawMusic.Accounts.Scope.t(), map()) :: Version.t()
-  def fetch!(scope, %{"id" => id, "key" => slug, "number" => number}) do
+  def fetch!(scope, %{"id" => id, "key" => slug, "number" => number} = params) do
     with {:ok, key} <- Key.from_slug(slug),
          {:ok, id} <- Ecto.UUID.cast(id),
          {number, ""} <- Integer.parse(number) do
-      Library.get_version_by_number!(scope, id, key, number)
+      Library.get_version_by_number!(scope, id, key, params["arrangement"], number)
     else
       _ -> raise Ecto.NoResultsError, queryable: Version
     end

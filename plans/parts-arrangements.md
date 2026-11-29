@@ -115,7 +115,7 @@ Each PR keeps a one-part grand score working exactly as today.
 
 ## Status
 
-- **PR 1, arrangements (in review):** `DrawMusic.Music.Part` (an embedded
+- **PR 1, arrangements (done, #107):** `DrawMusic.Music.Part` (an embedded
   schema: name, short name, instrument, layout; `grand/1`, `signature/1`)
   and `DrawMusic.Library.Arrangement` (key, parts, signature; unique per
   key by signature). Versions belong to an arrangement: the migration gives
@@ -123,3 +123,19 @@ Each PR keeps a one-part grand score working exactly as today.
   named after the instrument), keeping numbers; new versions, and a saved
   instrument change, go into their instrument's arrangement. Numbering is
   still per key, and `save_in_key/4` unchanged, until PR 2.
+- **Decided (2026-11-28): numbering per arrangement, with a slug in the
+  address.** Numbers restart in each arrangement. An arrangement's `slug`
+  is made from its parts' names when it is made (unique in its key, -2 on
+  a clash) and never changes; the one-part grand piano arrangement has
+  none and keeps the short address `/compositions/:id/:key/v/:number`;
+  others are at `/compositions/:id/:key/:slug/v/:number`. A short address
+  from before still finds a version whose number is the only one in its
+  key. PR 2 is split: 2a (this) and 2b.
+- **PR 2a, numbers and addresses (in review, #108):** a migration adds the slug
+  (backfilled from the part names) and makes numbers unique per
+  arrangement; `get_version_by_number!/5`, the arrangement routes,
+  `version_path/3` given a version; new versions numbered in their
+  arrangement, and a moved version given its next number there.
+- **PR 2b (next):** `save_in_arrangement/5`, the delete rules, the
+  composition list and version picker grouped key → arrangement → versions
+  (until then, two arrangements' v1s look alike in the list).

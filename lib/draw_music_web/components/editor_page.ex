@@ -186,6 +186,6 @@ defmodule DrawMusicWeb.EditorPage do
   end
 
   defp export_path(version, extension) do
-    version_path(version.key.composition.id, version.key, version.number) <> "/score.#{extension}"
+    version_path(version.key.composition.id, version.key, version) <> "/score.#{extension}"
   end
 end

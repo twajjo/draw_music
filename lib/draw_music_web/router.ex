@@ -51,11 +51,14 @@ defmodule DrawMusicWeb.Router do
       live "/", EditorLive, :new
       live "/compositions", LibraryLive, :index
       live "/compositions/:id/:key/v/:number", EditorLive, :show
+      live "/compositions/:id/:key/:arrangement/v/:number", EditorLive, :show
     end
 
     post "/users/update-password", UserSessionController, :update_password
     get "/compositions/:id/:key/v/:number/score.svg", ExportController, :svg
     get "/compositions/:id/:key/v/:number/score.mid", ExportController, :mid
+    get "/compositions/:id/:key/:arrangement/v/:number/score.svg", ExportController, :svg
+    get "/compositions/:id/:key/:arrangement/v/:number/score.mid", ExportController, :mid
   end
 
   scope "/", DrawMusicWeb do
