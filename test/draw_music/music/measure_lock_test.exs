@@ -98,6 +98,16 @@ defmodule DrawMusic.Music.MeasureLockTest do
       assert MeasureLock.window(nil, score, @ctx) == nil
     end
 
+    test "bounds_at/4: before the run, the run, after it; none without a lock",
+         %{score: score} do
+      lock = locked(score, 1, 2)
+
+      assert MeasureLock.bounds_at(lock, score, @ctx, 960) == {0, 3840}
+      assert MeasureLock.bounds_at(lock, score, @ctx, 5000) == {3840, 11_520}
+      assert MeasureLock.bounds_at(lock, score, @ctx, 12_000) == {11_520, nil}
+      assert MeasureLock.bounds_at(nil, score, @ctx, 960) == nil
+    end
+
     test "inside the run, before it, and after it", %{score: score} do
       lock = score |> locked(1, 2) |> MeasureLock.set_overflow(:drop)
 

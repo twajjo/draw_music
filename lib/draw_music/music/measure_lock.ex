@@ -35,6 +35,23 @@ defmodule DrawMusic.Music.MeasureLock do
   @typedoc "Where music may shift, in ticks: from the first tick up to (not including) the end."
   @type window() :: {from_tick :: non_neg_integer(), to_tick :: non_neg_integer()}
 
+  @doc """
+  The stretch music starting at `tick` belongs to, which moves keep it
+  in: before the run (from the start to the run's first bar line), the run
+  itself, or after it (from the run's end on: `to_tick` nil). Nil with no
+  run, when music may go anywhere.
+  """
+  @spec bounds_at(t() | nil, Score.t(), Context.t(), non_neg_integer()) ::
+          {non_neg_integer(), non_neg_integer() | nil} | nil
+  def bounds_at(lock, %Score{} = score, %Context{} = ctx, tick) do
+    case window(lock, score, ctx) do
+      nil -> nil
+      {from_tick, _to_tick} when tick < from_tick -> {0, from_tick}
+      {_from_tick, to_tick} = run_window when tick < to_tick -> run_window
+      {_from_tick, to_tick} -> {to_tick, nil}
+    end
+  end
+
   @doc "Whether measure `index` of `score` is in the run."
   @spec locked?(t() | nil, Score.t(), non_neg_integer()) :: boolean()
   def locked?(lock, %Score{} = score, index) do

@@ -13,6 +13,7 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
     Clipboard,
     Duration,
     Editing,
+    Entry,
     MeasureLock,
     Note,
     Pitch,
@@ -203,6 +204,24 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
   end
 
   @doc """
+  Moves the selection `ids` whole past the item beside it, `:earlier` or
+  `:later` (`Editing.step/4`). With measures locked, it stays on its side
+  of the run's edges: a move that would take it into or out of the run is
+  refused (`:locked_edge`). Gives the ids, to keep them selected.
+  """
+  @spec step([Ecto.UUID.t()], :earlier | :later) :: edit()
+  def step(ids, direction) do
+    fn score, ctx, lock ->
+      bounds = MeasureLock.bounds_at(lock, score, ctx, span(score, ctx, ids) |> elem(0))
+
+      with {:ok, moved, ids} <- Editing.step(score, ctx, ids, direction),
+           :ok <- within(span(moved, ctx, ids), bounds) do
+        {:ok, moved, ids}
+      end
+    end
+  end
+
+  @doc """
   Dots the notes and rests `ids`, or takes the dots off if they all have
   one already.
   """
@@ -353,6 +372,20 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
   defp sign("down"), do: -1
   defp sign(_up), do: 1
 
+  # The first tick and the end of the notes and rests `ids`.
+  defp span(score, ctx, ids) do
+    wanted = MapSet.new(ids)
+    entries = for entry <- Timeline.flatten(score, ctx), entry.event.id in wanted, do: entry
+
+    case entries do
+      [] ->
+        {0, 0}
+
+      entries ->
+        {Enum.min(Enum.map(entries, & &1.start)), Enum.max(Enum.map(entries, &Entry.end_tick/1))}
+    end
+  end
+
   # Ties a note to the note of the same pitch that starts where it ends.
   defp tie_next(score, ctx, id) do
     notes = for %{kind: :note} = entry <- Timeline.flatten(score, ctx), do: entry
@@ -362,4 +395,13 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
       Editing.tie(score, ctx, id, to.event.id)
     end
   end
+
+  # Whether a span stays inside the bounds a lock gives it.
+  defp within(_span, nil), do: :ok
+  defp within({from, _to}, {low, _high}) when from < low, do: {:error, :locked_edge}
+
+  defp within({_from, to}, {_low, high}) when is_integer(high) and to > high,
+    do: {:error, :locked_edge}
+
+  defp within(_span, _bounds), do: :ok
 end
