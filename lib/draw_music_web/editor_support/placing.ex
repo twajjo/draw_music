@@ -3,9 +3,9 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
   Placing the armed palette item where the user clicked.
 
   `parse/1` validates a `place` event's params (they come from the
-  browser) into a `DrawMusicWeb.EditorSupport.PlacementTarget`; `place/5` composes the
-  `Editing` calls for a note, rest or chord, first making room in Insert
-  mode.
+  browser) into a `DrawMusicWeb.EditorSupport.PlacementTarget`; `place/5`
+  composes the `Editing` calls for a note, rest or chord, first making room
+  in Insert mode; `place_pitches/6` does the same for given pitches.
   """
 
   alias DrawMusic.Music.{Chords, Context, Duration, Editing, Pitch, Placement, Score, Timeline}
@@ -68,13 +68,37 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
         %PlacementTarget{} = target,
         insert?
       ) do
-    placement = %{placement(armed, target) | cross_bar: true, overwrite: not insert?}
+    with {:ok, score, target} <- prepare(score, ctx, armed, target, insert?) do
+      put(score, ctx, armed, placement(armed, target, insert?), target)
+    end
+  end
 
-    with {:ok, score} <- bar_for(score, ctx, target),
-         {:ok, start} <- start_of(score, ctx, target),
-         {:ok, score, target, start} <- landing(score, ctx, target, start, insert?),
-         {:ok, score} <- make_room(score, ctx, armed, target, start, insert?) do
-      put(score, ctx, armed, %{placement | offset: target.offset}, target)
+  @doc """
+  Places notes of the given pitches (`{step, alter}`, already spelled) as
+  one chord, or one note, at `target` (its own step and alter aren't
+  used), as long as `armed`'s value and dots, as `place/5` does: room made
+  in Insert, the time covered replaced in Overlay, a bar added past the
+  end. For a keyboard's keys (`DrawMusicWeb.EditorSupport.KeyEntry`).
+  """
+  @spec place_pitches(
+          Score.t(),
+          Context.t(),
+          Armed.t(),
+          PlacementTarget.t(),
+          [{integer(), -2..2}, ...],
+          boolean()
+        ) :: {:ok, Score.t(), Ecto.UUID.t() | [Ecto.UUID.t()]} | {:error, Editing.reason()}
+  def place_pitches(score, ctx, %Armed{} = armed, %PlacementTarget{} = target, pitches, insert?) do
+    with {:ok, score, target} <- prepare(score, ctx, armed, target, insert?) do
+      placement = placement(armed, target, insert?)
+
+      case pitches do
+        [{step, alter}] ->
+          Editing.place_note(score, ctx, target.measure, %{placement | step: step, alter: alter})
+
+        pitches ->
+          Editing.place_chord(score, ctx, target.measure, placement, pitches)
+      end
     end
   end
 
@@ -146,8 +170,28 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
     {step, alter || armed.alter || Pitch.in_key(step, ctx.sf)}
   end
 
-  defp placement(armed, target) do
-    %Placement{staff: target.staff, offset: target.offset, value: armed.value, dots: armed.dots}
+  # Placing at `target` may run over a bar line; Overlay replaces what it
+  # covers.
+  defp placement(armed, target, insert?) do
+    %Placement{
+      staff: target.staff,
+      offset: target.offset,
+      value: armed.value,
+      dots: armed.dots,
+      cross_bar: true,
+      overwrite: not insert?
+    }
+  end
+
+  # The bar added if the target is just past the end, and in Insert the
+  # landing found and room made: the target to place at.
+  defp prepare(score, ctx, armed, target, insert?) do
+    with {:ok, score} <- bar_for(score, ctx, target),
+         {:ok, start} <- start_of(score, ctx, target),
+         {:ok, score, target, start} <- landing(score, ctx, target, start, insert?),
+         {:ok, score} <- make_room(score, ctx, armed, target, start, insert?) do
+      {:ok, score, target}
+    end
   end
 
   defp put(score, ctx, %Armed{kind: :note} = armed, placement, target) do
