@@ -148,7 +148,15 @@ the same limits.
 
 ## Status
 
-- **PR 1, `MeasureLock` (in review):** `DrawMusic.Music.MeasureLock`
+- **PR 1, `MeasureLock` (done, #99):** `DrawMusic.Music.MeasureLock`
   (`first`, `last`, `overflow`): `toggle/2`, `locked?/2`,
   `set_overflow/2`, `measure_inserted/2`, `measure_deleted/2`, `window/2`
   and `window_at/3` (the run, up to it, or no limit). Nothing uses it yet.
+- **PR 2, the wall in the edits (in review):** `DrawMusic.Music.Wall`
+  (`at_tick`, `overflow`); `Editing.insert_time/6` and `Editing.delete/4`
+  take an optional wall: only music before it moves; what would cross it
+  is refused (`:locked_full`, a new reason) or dropped (cut at the wall,
+  untied); the time a delete frees before it is rests. Without a wall,
+  nothing changes. Only the run's far edge needs a wall (an edit starting
+  in the run never moves music before the edit), so `window_at/3`'s
+  `from_tick` is for PR 3's ← / → limits.
