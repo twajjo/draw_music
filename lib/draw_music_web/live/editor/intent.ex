@@ -38,6 +38,8 @@ defmodule DrawMusicWeb.Editor.Intent do
     * `{:instrument, program}`: make this GM program the version's
       instrument (unsaved until the version is saved; see
       `DrawMusicWeb.Editor.Transport`).
+    * `:discard_draft`: drop the unsaved work brought back after a reload,
+      and open the page afresh (see `DrawMusicWeb.Editor.RestoredNotice`).
   """
 
   alias DrawMusic.Library.Version
@@ -58,6 +60,7 @@ defmodule DrawMusicWeb.Editor.Intent do
           | {:settings, key(), map()}
           | {:transpose, key(), :nearest | :up | :down}
           | {:rekey, key()}
+          | :discard_draft
           | {:palette, palette_changes()}
           | {:mode, :edit | :play}
           | {:history, :undo | :redo}

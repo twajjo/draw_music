@@ -90,6 +90,56 @@ defmodule DrawMusicWeb.EditorDraftTest do
     end
   end
 
+  describe "the restored notice" do
+    test "shows only when work was brought back, and can be hidden", %{conn: conn} do
+      view = open(conn, ~p"/")
+      refute has_element?(view, "#restored-notice")
+      add_note(view)
+
+      reloaded = open(conn, ~p"/")
+      assert has_element?(reloaded, "#restored-notice")
+
+      reloaded |> element("#restored-notice-dismiss") |> render_click()
+      refute has_element?(reloaded, "#restored-notice-discard")
+      assert notes_of(reloaded) == [{0, 0, "C4", :quarter, 0}]
+    end
+
+    test "Discard on the main page starts a new piece", %{conn: conn, user: user} do
+      add_note(open(conn, ~p"/"))
+      reloaded = open(conn, ~p"/")
+
+      reloaded |> element("#restored-notice-discard") |> render_click()
+
+      assert {"/", _flash} = assert_redirect(reloaded)
+      assert Drafts.fetch({user.id, :new}) == :error
+      assert notes_of(open(conn, ~p"/")) == []
+    end
+
+    test "Discard on a saved version goes back to it as saved", %{conn: conn, scope: scope} do
+      version = version_fixture(scope)
+      path = LibraryComponents.version_path(version.key.composition.id, version.key, 1)
+      add_note(open(conn, path))
+      reloaded = open(conn, path)
+
+      reloaded |> element("#restored-notice-discard") |> render_click()
+
+      assert {^path, _flash} = assert_redirect(reloaded)
+      fresh = open(conn, path)
+      assert notes_of(fresh) == []
+      refute has_element?(fresh, "#restored-notice")
+    end
+
+    test "saving in place hides it", %{conn: conn, scope: scope} do
+      version = version_fixture(scope)
+      path = LibraryComponents.version_path(version.key.composition.id, version.key, 1)
+      add_note(open(conn, path))
+      reloaded = open(conn, path)
+
+      reloaded |> element("#save") |> render_click()
+      refute has_element?(reloaded, "#restored-notice")
+    end
+  end
+
   defp add_note(view) do
     view |> element("#palette-quarter") |> render_click()
     place(view, 0, 0, "C4")
