@@ -289,7 +289,7 @@ Pedagogical reference: *Music Moves for Piano, Read & Write Book 1* (Marilyn Low
      - The pieces use `content-visibility: auto`, so the browser skips the ones out of view.
      - LiveView resends only the pieces an edit or a selection change touches. Each piece carries its own share of the selection.
      - **Still to do:** a browser check on the large score. Engraving (`Layout.layout/3`, 0.5–1 s on that score) is now the slow step on each edit.
-8. **Live MIDI keyboard input** (added 2026-10-22; not started):
+8. **Live MIDI keyboard input** (added 2026-10-22; **built 2026-11-28**, #94–#97 and the cheat sheet, in `plans/midi-input.md`; not yet tried on a real keyboard):
    - Play notes from a connected MIDI keyboard into the score: a key press places the armed value at the cursor, chords included.
    - Browser Web MIDI API in the `ScoreEditor` hook (no server-side MIDI).
    - It sends the existing `place` event, so it uses the same editing rules.
@@ -363,6 +363,7 @@ Pedagogical reference: *Music Moves for Piano, Read & Write Book 1* (Marilyn Low
       - The rules for rests: they show the beats; a whole rest for any empty bar; dotted rests in compound meters.
       - The playback instrument vs the version's instrument, and "Set selection to version Instrument".
       - Score paper: your default in Settings, and a composition's own in Details. It is separate from the interface theme.
+      - Playing notes in from a MIDI keyboard: the MIDI menu (switch, keyboard, light), the cursor moving on, chords, the split at middle C, picked or held lengths (and the Note entry preference), rests with R, Play mode only sounding.
       - Where things live: Settings and Import in the top bar, Account (email, password) and the interface theme in the account menu.
 13. **Add-on: entering notes from the computer keyboard** (requested 2026-11-28; after feature complete): a keyboard method for note entry, beside the mouse and a MIDI keyboard. Not designed yet: once the phases above are done, interview the user about how it should work, then plan it.
 

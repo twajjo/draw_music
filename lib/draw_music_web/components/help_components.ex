@@ -197,6 +197,31 @@ defmodule DrawMusicWeb.HelpComponents do
     """
   end
 
+  # Step entry: a note, then a chord of keys pressed together, and the
+  # cursor waiting after them for the next.
+  defp picture(%{name: :midi_entry} = assigns) do
+    ~H"""
+    <text x="2" y="2">{@note}</text>
+    <text x="6" y="2">{@note}</text>
+    <text x="6" y="1">{@note}</text>
+    <line
+      x1="9.6"
+      y1="-1"
+      x2="9.6"
+      y2="5"
+      stroke="var(--score-selection)"
+      stroke-width="0.25"
+      stroke-linecap="round"
+    />
+    <path
+      d="M10.4 5.6 h2.5 M12.2 4.9 l0.7 0.7 -0.7 0.7"
+      stroke="var(--score-selection)"
+      stroke-width="0.2"
+      fill="none"
+    />
+    """
+  end
+
   defp picture(%{name: :play_cursor} = assigns) do
     ~H"""
     <text x="3" y="2">{@note}</text>

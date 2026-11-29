@@ -130,8 +130,8 @@ Phases 5, 6 and 7 had 104, 53 and 57 files per PR. That is far too many to revie
 | 8.22a | **Done**: Copy, Cut and Paste here in both right-click menus (Paste here goes where the note, rest or selection starts; greyed out until something is copied) |
 | 8.22c | **Done**: paste follows the mode: it goes where the selection starts, else at the cursor; Insert goes ahead (the selection moves right), Overlay replaces the selection, or the clipboard's length with nothing selected; the cursor follows the paste. Overwriting's clearing (`Time.clear_span/4`) is shared with placing |
 | 8.22b | **Done**: the arrow keys move the cursor with nothing selected: Left/Right by one note or rest (either staff), Ctrl+Left/Right by one bar, Up/Down to the same beat in the system above or below (Page layout); the view follows |
-| 8.23 | MIDI in the browser: WEBMIDI.js, the device menu, sounding the keys |
-| 8.24 | MIDI into the score: `KeyEntry`, `play_keys`, the `midi_length` preference (on the 8.2 Settings page), the cheat sheet |
+| 8.23 | **Done** (#97, `plans/midi-input.md` PR 4): MIDI in the browser: WEBMIDI.js, the MIDI menu, sounding the keys. Not yet tried on hardware |
+| 8.24 | **Done** (#94–#96 and the cheat sheet, `plans/midi-input.md` PRs 1–3 and 5): `KeyEntry`, the `{:keys, _}` intent, the `midi_length` preference (in Preferences), the cheat sheet |
 
 The sweeps (8.8–8.11) were one PR per area (agreed 2026-11-15, as they only move functions). The refactors still open (8.12–8.17, 8.20) wait until after the features below, and fit between them.
 
