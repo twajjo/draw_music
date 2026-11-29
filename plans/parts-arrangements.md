@@ -1,0 +1,125 @@
+# Parts and arrangements (Phase 9)
+
+The design decided on 2026-10-23 is in `plans/draw-music-plan.md`
+(Decisions: "Key and instrumentation set a version apart"; Architecture:
+the arrangements table and `Part`). This plan re-checks it against the
+code (2026-11-28), adds the answers to the open questions, and breaks it
+into small PRs.
+
+## What the design asks for (unchanged)
+
+- A version is set apart by its key *and* its parts. A **part** is one
+  instrument line: a name, a GM instrument and a staff layout. Most
+  versions have one part; several are allowed (flute and piano).
+- Parts are in score order, top to bottom. The arrangement's name ("for
+  flute and piano") is built from the part names.
+- Engraving: a brace joins one instrument's staves; a bracket and the
+  system's left barline join the parts; barlines run through each part's
+  staves and break between parts; part names at the start of each line.
+- Library: Composition → Key → **Arrangement** → Version. An arrangement
+  is unique per key by its instrumentation (instruments and staff layouts
+  in order; part names left out). Versions are numbered per arrangement.
+  A migration gives each existing version a one-part grand-staff
+  arrangement from its instrument, keeping its number.
+- Generation: a saved version's key and parts are fixed. Changing either
+  saves only as a new version (under the matching arrangement, created if
+  missing) or a new composition. Renaming a part, and every other change,
+  saves in place.
+- Playback: one instrument per part. MIDI: one track per part, both ways.
+
+## Decided (2026-11-28)
+
+- **Concert pitch only.** Every part is written as it sounds, in the
+  piece's one key. Transposing instruments (B♭ clarinet, horn in F) are
+  not written at their own pitch.
+- **Staff layouts:** grand (braced treble and bass), treble, bass, treble
+  8vb (guitar, tenor voice), alto clef (viola), tenor clef, and a
+  **percussion** staff (unpitched, GM drum sounds). Percussion is its own
+  milestone, last.
+- **Part names:** the full name on the first line of music, a short name
+  (Fl.) on later lines. Each part has both.
+- **Playback per part:** mute and solo, volume, and "Hear as" per part,
+  wanted, but after the parts themselves work (a later milestone); until
+  then each part simply plays on its own instrument.
+
+## Re-checked against the code (2026-11-28)
+
+- **The grand staff is assumed widely:** `Note.staff`/`Rest.staff` are
+  `:treble | :bass` in 24 server modules (editing, fillers, gaps,
+  engraving, geometry, placing, MIDI) and 4 browser modules (staff
+  positions, placing). A staff becomes **(part, staff)**; a one-part grand
+  score must keep working at every step.
+- **The version's instrument** (`versions.instrument`, the header's "For
+  <instrument>", Score settings' instrument, the transport's "Set as
+  version Instrument") becomes the parts' instruments; the header shows the
+  arrangement's name.
+- **Since the design:** drafts (a draft holds the session: parts go with
+  the score), measure locks (by measure ids: unaffected), MIDI entry (the
+  middle-C split is the grand staff's: with several parts, keys go to the
+  part chosen in the MIDI menu, or the first keyboard part).
+- **Web layout:** new web modules go under `editor_support/`, `score/`,
+  `import/`.
+
+## Milestones and PRs
+
+Each PR keeps a one-part grand score working exactly as today.
+
+**A. Library**
+1. `composition_arrangements` (key, parts as embedded `Part`s, the
+   instrumentation signature) and versions' `arrangement_id`; the data
+   migration (one grand part per version from its instrument, numbers
+   kept). Versions numbered per arrangement.
+2. `save_in_arrangement/5` (replacing `save_in_key/4`), the delete rules,
+   and the composition list grouped key → arrangement → versions.
+
+**B. Domain**
+3. `DrawMusic.Music.Part` (id, name, short name, instrument, layout) and
+   `Score.parts` (one grand part by default); the staves a layout has.
+4. `part_id` on notes and rests (the one part by default); a staff is
+   `{part, staff}`; `Timeline`, `Fillers`, `Gaps`, `Spans` per staff.
+5. `Editing` per staff: placing, moving between a part's own staves,
+   insert/delete time, clipboard, range limits per layout.
+
+**C. Engraving**
+6. Systems stacked from the parts' staves; clefs for every layout
+   (treble 8vb, alto, tenor); barlines broken between parts.
+7. The bracket, braces per part, and part names (full, then short).
+8. The SVG export with parts.
+
+**D. Editor**
+9. Geometry and the browser: staff positions per (part, staff); placing
+   and dragging on the staff under the pointer.
+10. The parts dialog: add, remove, reorder, rename, re-instrument; the
+    generation rule in the save menu; the header's arrangement name.
+11. MIDI entry into a chosen part (the MIDI menu).
+
+**E. Playback and MIDI**
+12. One instrument per part in the transport.
+13. MIDI export: format 1, a track per part (program change, track name).
+14. MIDI import: a track per part; two same-program tracks on treble and
+    bass ranges merge into one grand part.
+
+**F. Later in this phase**
+15. Playback per part: mute and solo, volume, "Hear as" per part.
+16. Percussion: the percussion staff, unpitched noteheads, GM drum map,
+    placing and playback.
+17. The cheat sheet and a user-guide topic.
+
+## Questions for later PRs
+
+- The full list of instruments offered for parts, and their default
+  layouts and short names (likely from the GM list the transport already
+  has).
+- Whether moving notes between parts (not just between a part's own
+  staves) is wanted, and how.
+
+## Status
+
+- **PR 1, arrangements (in review):** `DrawMusic.Music.Part` (an embedded
+  schema: name, short name, instrument, layout; `grand/1`, `signature/1`)
+  and `DrawMusic.Library.Arrangement` (key, parts, signature; unique per
+  key by signature). Versions belong to an arrangement: the migration gives
+  every existing version one from its key and instrument (a grand part
+  named after the instrument), keeping numbers; new versions, and a saved
+  instrument change, go into their instrument's arrangement. Numbering is
+  still per key, and `save_in_key/4` unchanged, until PR 2.

@@ -11,7 +11,7 @@ defmodule DrawMusic.Library.Version do
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias DrawMusic.Library.Key
+  alias DrawMusic.Library.{Arrangement, Key}
   alias DrawMusic.Music.{Context, Score, TempoMarking}
 
   @defaults %Context{}
@@ -39,6 +39,9 @@ defmodule DrawMusic.Library.Version do
     embeds_one :score, Score, on_replace: :delete, defaults_to_struct: true
 
     belongs_to :key, Key
+    # What it is scored for (its parts); the playback instrument above is
+    # its one part's until versions have several.
+    belongs_to :arrangement, Arrangement
 
     timestamps(type: :utc_datetime)
   end
@@ -57,6 +60,8 @@ defmodule DrawMusic.Library.Version do
           score: Score.t(),
           key_id: Ecto.UUID.t() | nil,
           key: Key.t() | Ecto.Association.NotLoaded.t(),
+          arrangement_id: Ecto.UUID.t() | nil,
+          arrangement: Arrangement.t() | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }

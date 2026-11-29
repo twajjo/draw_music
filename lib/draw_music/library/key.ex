@@ -8,7 +8,7 @@ defmodule DrawMusic.Library.Key do
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias DrawMusic.Library.{Composition, Version}
+  alias DrawMusic.Library.{Arrangement, Composition, Version}
 
   # Seven sharps or flats at most; tonics are listed from -7 to 7.
   @max_sf 7
@@ -24,6 +24,7 @@ defmodule DrawMusic.Library.Key do
     field :mode, Ecto.Enum, values: [:major, :minor]
 
     belongs_to :composition, Composition
+    has_many :arrangements, Arrangement
     has_many :versions, Version, preload_order: [asc: :number]
 
     timestamps(type: :utc_datetime)
@@ -35,6 +36,7 @@ defmodule DrawMusic.Library.Key do
           mode: :major | :minor | nil,
           composition_id: Ecto.UUID.t() | nil,
           composition: Composition.t() | Ecto.Association.NotLoaded.t(),
+          arrangements: [Arrangement.t()] | Ecto.Association.NotLoaded.t(),
           versions: [Version.t()] | Ecto.Association.NotLoaded.t(),
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil

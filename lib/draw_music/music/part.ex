@@ -1,0 +1,80 @@
+defmodule DrawMusic.Music.Part do
+  @moduledoc """
+  One instrument line of a version (see `plans/parts-arrangements.md`): its
+  name (and a short name for later lines of music; none means the name), a
+  General MIDI instrument, and the staves it is written on (`layout`).
+
+  A version's parts, in score order, make its arrangement
+  (`DrawMusic.Library.Arrangement`); the instruments and layouts, without
+  the names, are what tell arrangements apart (`signature/1`).
+  """
+
+  use Ecto.Schema
+  import Ecto.Changeset
+
+  alias DrawMusic.Samples
+
+  @layouts [:grand, :treble, :bass, :treble_8vb, :alto, :tenor, :percussion]
+  @max_program 127
+  @max_name_length 60
+
+  @primary_key {:id, :binary_id, autogenerate: true}
+  embedded_schema do
+    field :name, :string
+    field :short_name, :string
+    field :instrument, :integer
+    field :layout, Ecto.Enum, values: @layouts
+  end
+
+  @type layout() :: :grand | :treble | :bass | :treble_8vb | :alto | :tenor | :percussion
+  @type t() :: %__MODULE__{
+          id: Ecto.UUID.t() | nil,
+          name: String.t() | nil,
+          short_name: String.t() | nil,
+          instrument: 0..127 | nil,
+          layout: layout() | nil
+        }
+
+  @doc "Changeset for a part's name, short name, instrument and layout."
+  @spec changeset(t(), map()) :: Ecto.Changeset.t()
+  def changeset(part, attrs) do
+    part
+    |> cast(attrs, [:id, :name, :short_name, :instrument, :layout])
+    |> validate_required([:name, :instrument, :layout])
+    |> validate_length(:name, max: @max_name_length)
+    |> validate_length(:short_name, max: @max_name_length)
+    |> validate_number(:instrument,
+      greater_than_or_equal_to: 0,
+      less_than_or_equal_to: @max_program
+    )
+  end
+
+  @doc """
+  The one part a score has unless given others: the instrument on a grand
+  staff, named after it.
+  """
+  @spec grand(0..127) :: t()
+  def grand(instrument) when instrument in 0..@max_program do
+    %__MODULE__{
+      id: Ecto.UUID.generate(),
+      name: Samples.instrument!(instrument).name,
+      instrument: instrument,
+      layout: :grand
+    }
+  end
+
+  @doc "The staff layouts a part can have."
+  @spec layouts() :: [layout()]
+  def layouts, do: @layouts
+
+  @doc """
+  What sets an arrangement apart: each part's instrument and layout, in
+  order (names left out), e.g. `"73:treble|0:grand"`.
+  """
+  @spec signature([t()]) :: String.t()
+  def signature(parts) do
+    Enum.map_join(parts, "|", fn %__MODULE__{instrument: instrument, layout: layout} ->
+      "#{instrument}:#{layout}"
+    end)
+  end
+end
