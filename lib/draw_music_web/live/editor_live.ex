@@ -38,6 +38,7 @@ defmodule DrawMusicWeb.EditorLive do
   alias DrawMusicWeb.Editor.{
     Palette,
     PaletteState,
+    RestoredNotice,
     SaveMenu,
     ScoreCanvas,
     Transport,
@@ -93,6 +94,15 @@ defmodule DrawMusicWeb.EditorLive do
 
   def handle_info({:editor, {:edit, fun, :select}}, socket) do
     {:noreply, Edit.edit_and_select(socket, fun)}
+  end
+
+  # The restored work is thrown away, and the page opens as the address
+  # gives it: the saved version, or a new piece.
+  def handle_info({:editor, :discard_draft}, socket) do
+    {:noreply,
+     socket
+     |> KeepDraft.discard()
+     |> push_navigate(to: socket.assigns.path)}
   end
 
   def handle_info({:editor, {:flash, kind, message}}, socket) do
@@ -182,6 +192,12 @@ defmodule DrawMusicWeb.EditorLive do
       wide
     >
       <.editor_header composition={@composition} version={@version} instrument={@extras.instrument} />
+      <.live_component
+        :if={@restored_draft?}
+        module={RestoredNotice}
+        id="restored-notice"
+        saved?={@version.id != nil}
+      />
 
       <.live_component
         module={Palette}

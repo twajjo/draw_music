@@ -4,19 +4,22 @@ defmodule DrawMusicWeb.EditorLive.KeepDraft do
   `DrawMusic.Drafts` (see `plans/draft-store.md`).
 
     * `resume/1`, on mount: a draft kept for this user and page takes the
-      place of what was opened.
+      place of what was opened, and `:restored_draft?` says so (the editor
+      shows `DrawMusicWeb.Editor.RestoredNotice`).
     * `attach/1`: after every render, the draft is kept while there is
       unsaved work, and removed once it is saved. Every change reaches the
       page through a render, so no edit, setting or dialog needs to
       remember to keep it.
     * `forget/1`: removes it at once, for a save that leaves the page
       before it renders again (a new version or composition opens).
+    * `discard/1`: removes it and keeps no more, as the page is left with
+      its unsaved work thrown away.
 
   Unsaved work is a dirty session, or, on the main page's new piece,
   details given before the first save.
   """
 
-  import Phoenix.Component, only: [assign: 2]
+  import Phoenix.Component, only: [assign: 2, assign: 3]
   import Phoenix.LiveView, only: [attach_hook: 4, put_private: 3]
 
   alias DrawMusic.Drafts
@@ -27,6 +30,17 @@ defmodule DrawMusicWeb.EditorLive.KeepDraft do
   @doc "Attaches the hook."
   @spec attach(Socket.t()) :: Socket.t()
   def attach(%Socket{} = socket), do: attach_hook(socket, :keep_draft, :after_render, &keep/1)
+
+  @doc """
+  Throws this page's unsaved work away: its draft is removed and no other
+  is kept, though the page may render once more before it is left.
+  """
+  @spec discard(Socket.t()) :: Socket.t()
+  def discard(%Socket{} = socket) do
+    socket
+    |> forget()
+    |> put_private(:keep_draft?, false)
+  end
 
   @doc "Removes this page's draft now."
   @spec forget(Socket.t()) :: Socket.t()
@@ -47,10 +61,11 @@ defmodule DrawMusicWeb.EditorLive.KeepDraft do
         socket
         |> assign(session: draft.session, extras: draft.extras)
         |> resume_composition(draft.composition)
+        |> assign(:restored_draft?, true)
         |> put_private(:kept_draft, draft)
 
       _none ->
-        socket
+        assign(socket, :restored_draft?, false)
     end
   end
 
@@ -60,6 +75,8 @@ defmodule DrawMusicWeb.EditorLive.KeepDraft do
 
   # Writes only when the draft changed since it was last kept: most
   # renders (a hover, a menu) leave it as it was.
+  defp keep(%Socket{private: %{keep_draft?: false}} = socket), do: socket
+
   defp keep(%Socket{} = socket) do
     draft = draft(socket.assigns)
 

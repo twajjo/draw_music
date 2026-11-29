@@ -135,7 +135,11 @@ defmodule DrawMusicWeb.EditorLive.Versions do
        ) do
     {:halt,
      socket
-     |> assign(version: saved, session: Session.saved(socket.assigns.session))
+     |> assign(
+       version: saved,
+       session: Session.saved(socket.assigns.session),
+       restored_draft?: false
+     )
      |> put_flash(:info, message)}
   end
 

@@ -50,7 +50,7 @@ are gone.
   demand), with `Drafts.StoreState`. Options and state keys carry their
   units (`max_idle_ms`, `sweep_every_ms`), from the review. Started in the application before
   the endpoint. A draft is any term for now; PR 2 gives it a struct.
-- **PR 2, the editor keeps its draft (in review):**
+- **PR 2, the editor keeps its draft (done, #92):**
   `DrawMusicWeb.EditorSupport.Draft` (session, extras, composition; `key/2`)
   and `DrawMusicWeb.EditorLive.KeepDraft`: `resume/1` on mount, an
   `:after_render` hook that keeps the draft while there is unsaved work
@@ -60,3 +60,9 @@ are gone.
   still counts as unsaved (`Session.dirty?` is a flag), so the draft stays
   until a save. Until PR 3, the only way to start the main page afresh is
   to save the draft.
+- **PR 3, say so (in review):** `DrawMusicWeb.Editor.RestoredNotice`, a
+  LiveComponent under the header while restored work is on the page:
+  Discard (confirmed) sends `:discard_draft`, and the editor drops the
+  draft (`KeepDraft.discard/1`, which keeps no more) and opens the address
+  afresh; × hides it. Saving in place hides it too. A cheat-sheet entry
+  under Saving. User guide topic: unsaved work and reloads.

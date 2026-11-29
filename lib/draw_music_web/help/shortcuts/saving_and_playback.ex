@@ -19,6 +19,13 @@ defmodule DrawMusicWeb.Help.Shortcuts.SavingAndPlayback do
       },
       %Shortcut{
         group: "Saving",
+        mouse: "reload the page",
+        modes: @both,
+        action:
+          "Unsaved work isn't lost: a reload, or coming back to the page later, brings it back as you left it (undo included), and a notice says so. Its Discard button throws it away and opens the saved version, or a new piece on the main page; × keeps it and hides the notice. Saving clears it. Work left unused for a day is let go, and a server restart loses it"
+      },
+      %Shortcut{
+        group: "Saving",
         mouse: "Details button",
         modes: @both,
         action:
