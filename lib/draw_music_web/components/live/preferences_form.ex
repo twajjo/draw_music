@@ -1,7 +1,8 @@
 defmodule DrawMusicWeb.PreferencesForm do
   @moduledoc """
   The user's preferences as one form: the application's theme, the score's
-  layout, paper and ink on black, and the reading aids. Nothing is stored
+  layout, paper and ink on black, the reading aids, and how notes from a
+  MIDI keyboard are entered. Nothing is stored
   until **Save**.
 
   While it's open, each valid change is previewed: the parent is sent the
@@ -43,7 +44,8 @@ defmodule DrawMusicWeb.PreferencesForm do
     :score_ink_dark,
     :show_note_names,
     :note_names_in_edit_only,
-    :letter_staves
+    :letter_staves,
+    :midi_length
   ]
 
   @presets [
@@ -63,6 +65,12 @@ defmodule DrawMusicWeb.PreferencesForm do
   @papers [
     {:white, "Black on white", "Like printed sheet music"},
     {:black, "Ink on black", "Your ink color (below) on a black background"}
+  ]
+
+  @midi_lengths [
+    {:picked, "Picked value", "As long as the value picked in the palette"},
+    {:held, "As held",
+     "As long as you hold the key, to the nearest value from a whole note to a 16th"}
   ]
 
   @type message ::
@@ -124,6 +132,8 @@ defmodule DrawMusicWeb.PreferencesForm do
           <.score_display id={@id} form={@form} draft={@draft} />
           <div class="divider" />
           <.reading_aids id={@id} form={@form} draft={@draft} />
+          <div class="divider" />
+          <.note_entry id={@id} form={@form} draft={@draft} />
           <.actions id={@id} target={@myself} valid?={@form.source.valid?} />
         </div>
       </.form>
@@ -270,6 +280,42 @@ defmodule DrawMusicWeb.PreferencesForm do
   # The ink as shown: no ink (nil) is white.
   defp ink(%User{score_ink_dark: nil}), do: "#ffffff"
   defp ink(%User{score_ink_dark: color}), do: color
+
+  attr :id, :string, required: true
+  attr :form, Phoenix.HTML.Form, required: true
+  attr :draft, User, required: true
+
+  defp note_entry(assigns) do
+    assigns = assign(assigns, :midi_lengths, @midi_lengths)
+
+    ~H"""
+    <section id="note-entry" class="space-y-4">
+      <.header>
+        Note entry
+        <:subtitle>Playing notes in from a MIDI keyboard</:subtitle>
+      </.header>
+      <div class="space-y-2">
+        <p class="text-sm font-medium">Length of a played note</p>
+        <div
+          id={"#{@id}-midi-length"}
+          class="join"
+          role="radiogroup"
+          aria-label="Length of a played note"
+        >
+          <.choice
+            :for={{length, label, hint} <- @midi_lengths}
+            id={"#{@id}-midi-length-#{length}"}
+            value={length}
+            label={label}
+            hint={hint}
+            current={@draft.midi_length}
+            field_name={@form[:midi_length].name}
+          />
+        </div>
+      </div>
+    </section>
+    """
+  end
 
   defp notify(message), do: send(self(), {__MODULE__, message})
 

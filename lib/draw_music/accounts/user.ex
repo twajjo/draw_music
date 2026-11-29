@@ -23,6 +23,9 @@ defmodule DrawMusic.Accounts.User do
     field :show_note_names, :boolean, default: true
     field :note_names_in_edit_only, :boolean, default: true
     field :letter_staves, :boolean, default: false
+    # Note entry from a MIDI keyboard: a note is as long as the palette's
+    # picked value, or as long as its key is held.
+    field :midi_length, Ecto.Enum, values: [:picked, :held], default: :picked
 
     timestamps(type: :utc_datetime)
   end
@@ -40,6 +43,7 @@ defmodule DrawMusic.Accounts.User do
           show_note_names: boolean(),
           note_names_in_edit_only: boolean(),
           letter_staves: boolean(),
+          midi_length: :picked | :held,
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
@@ -59,14 +63,16 @@ defmodule DrawMusic.Accounts.User do
       :score_ink_dark,
       :show_note_names,
       :note_names_in_edit_only,
-      :letter_staves
+      :letter_staves,
+      :midi_length
     ])
     |> validate_required([
       :score_layout,
       :score_paper,
       :show_note_names,
       :note_names_in_edit_only,
-      :letter_staves
+      :letter_staves,
+      :midi_length
     ])
     |> validate_all_times_needs_names()
     |> update_change(:score_ink_dark, &downcase_color/1)

@@ -49,4 +49,9 @@ defmodule DrawMusic.Accounts.PreferencesTest do
     assert prefs(%{score_layout: "page"}).valid?
     assert %{score_layout: [_]} = errors_on(prefs(%{score_layout: "scroll"}))
   end
+
+  test "a played note's length is the picked value or as held" do
+    assert prefs(%{midi_length: "held"}).valid?
+    assert %{midi_length: [_]} = errors_on(prefs(%{midi_length: "tapped"}))
+  end
 end
