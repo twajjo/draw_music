@@ -339,7 +339,7 @@ Pedagogical reference: *Music Moves for Piano, Read & Write Book 1* (Marilyn Low
     - rendering: the chord lane and fret diagrams in `ScoreComponents` and the SVG export, plus the layout's headroom;
     - editor: catalog auto-symbol toggle, Name chord, typed entry, voicing stepper, and the display setting;
     - MIDI text-event export and import.
-11. **Scoped insert** (added 2026-10-25; **mostly replaced by measure locks**, planned 2026-11-14 in `plans/measure-locks.md`, to be built in Phase 8 after 11b):
+11. **Scoped insert** (added 2026-10-25; **mostly replaced by measure locks**, planned 2026-11-14 in `plans/measure-locks.md`; **locks built 2026-11-28**, #99–#105 and the cheat sheet; a locked run is a wall both ways):
     - An insert normally pushes everything after it, through to the end of the piece.
     - **Measure locks** give the scope as a run of locked measures (a lock beside each measure's + and −). Inside the run, time-shifting edits move only that staff's music, and only within the run; music outside stays put. The lock lasts for the editing session only.
     - **Decided:** music pushed past the run's end is **refused** (the default) or **dropped**, chosen by right-clicking a lock.
@@ -363,6 +363,7 @@ Pedagogical reference: *Music Moves for Piano, Read & Write Book 1* (Marilyn Low
       - The rules for rests: they show the beats; a whole rest for any empty bar; dotted rests in compound meters.
       - The playback instrument vs the version's instrument, and "Set selection to version Instrument".
       - Score paper: your default in Settings, and a composition's own in Details. It is separate from the interface theme.
+      - Locking measures: the lock beside ⊕/⊖, the shaded run, the wall both ways (inside, before, after), ← / →, the lock's menu (refuse or drop, Unlock all), and that locks aren't saved.
       - Playing notes in from a MIDI keyboard: the MIDI menu (switch, keyboard, light), the cursor moving on, chords, the split at middle C, picked or held lengths (and the Note entry preference), rests with R, Play mode only sounding.
       - Where things live: Settings and Import in the top bar, Account (email, password) and the interface theme in the account menu.
 13. **Add-on: entering notes from the computer keyboard** (requested 2026-11-28; after feature complete): a keyboard method for note entry, beside the mouse and a MIDI keyboard. Not designed yet: once the phases above are done, interview the user about how it should work, then plan it.

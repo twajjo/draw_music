@@ -197,6 +197,47 @@ defmodule DrawMusicWeb.HelpComponents do
     """
   end
 
+  # A locked bar, shaded, its closed lock above it: an insert pushes the
+  # music inside it along, and what would cross its end bar line stops.
+  defp picture(%{name: :measure_lock} = assigns) do
+    assigns = assign(assigns, :barline_x, 14)
+
+    ~H"""
+    <rect
+      x="1"
+      y="-1"
+      width={@barline_x - 1}
+      height="6"
+      fill="var(--score-selection)"
+      fill-opacity="0.12"
+    />
+    <line x1={@barline_x} y1="0" x2={@barline_x} y2="4" stroke="currentColor" stroke-width="0.2" />
+    <text x="3" y="2">{@note}</text>
+    <text x="7" y="1" fill="var(--score-selection)">{@note}</text>
+    <text x="10.5" y="3" opacity="0.45">{@note}</text>
+    <path
+      d="M1.6 -2.2 h1.6 v1.2 h-1.6 z M1.95 -2.2 v-0.45 a0.45 0.45 0 0 1 0.9 0 v0.45"
+      stroke="var(--score-selection)"
+      stroke-width="0.15"
+      fill="none"
+    />
+    <path
+      d="M11.4 5.6 h2.4 M13.2 4.9 l0.6 0.7 -0.6 0.7"
+      stroke="currentColor"
+      stroke-width="0.2"
+      fill="none"
+    />
+    <line
+      x1={@barline_x + 0.6}
+      y1="4.8"
+      x2={@barline_x + 0.6}
+      y2="6.4"
+      stroke="var(--color-error)"
+      stroke-width="0.25"
+    />
+    """
+  end
+
   # Step entry: a note, then a chord of keys pressed together, and the
   # cursor waiting after them for the next.
   defp picture(%{name: :midi_entry} = assigns) do
