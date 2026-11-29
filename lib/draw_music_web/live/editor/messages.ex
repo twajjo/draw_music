@@ -20,6 +20,7 @@ defmodule DrawMusicWeb.Editor.Messages do
     invalid_tempo: "A rit. or accel. has to end after it starts",
     same_tempo: "A rit. or accel. has to reach a different tempo",
     opening_beat: "The opening tempo is set in Score settings",
+    locked_edge: "Locked measures keep their music in, and other music out",
     locked_full:
       "Not enough room: that would push music past locked measures (right-click a lock to drop what doesn't fit)"
   }

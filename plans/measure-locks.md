@@ -168,7 +168,7 @@ the same limits.
   (`run/2`, `toggle/3`, `locked?/3`, `window/3`, `window_at/4`, and
   `wall_at/4` giving the `Wall` for an edit); `Session.lock`, with
   `lock_measure/2`, `set_lock_overflow/2`, `unlock_all/1`, `wall_at/2`.
-- **PR 3b, the editor's Insert edits (in review):** `Session.edit/2`
+- **PR 3b, the editor's Insert edits (done, #102):** `Session.edit/2`
   also takes three-argument edits, `(score, ctx, lock)`, and passes the
   session's lock (`Session.apply_edit/4` runs either kind, for tests). The
   edits that move music in time take it and stop at the wall where they
@@ -176,6 +176,12 @@ the same limits.
   too), deleting and cutting, pasting and lengthening in `Commands`. A
   refusal says "Not enough room: that would push music past locked
   measures". Edits that don't move time stay two-argument.
-- **PR 3c, moves and the run's end (next):** ← / → stay on their side of
-  the run's edges (`MeasureLock.window_at/4`); a click after the run's
-  last bar is refused.
+- **PR 3c, ← / → (in review):** `Commands.step/2` wraps `Editing.step/4`
+  as a lock-taking edit: the selection must end up inside the stretch it
+  started in (`MeasureLock.bounds_at/4`: before the run, the run, or after
+  it), else `:locked_edge` ("Locked measures keep their music in, and other
+  music out").
+- **The click after the run's last bar: no special rule** (dropped
+  2026-11-28). With the run a wall, that space belongs to the bar after the
+  run, outside it, so the click acts there as it would without a lock; the
+  2026-11-14 idea of refusing it predates the wall.

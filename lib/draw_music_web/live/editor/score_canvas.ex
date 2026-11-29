@@ -167,12 +167,12 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   end
 
   # ↑/↓ by scale step (Shift: octave, Ctrl: semitone); ←/→ move the
-  # selection whole, past the item beside it (`Editing.step/4`), and it
-  # stays selected.
+  # selection whole, past the item beside it (`Commands.step/2`; not into
+  # or out of locked measures), and it stays selected.
   def handle_event("move", %{"dir" => dir}, socket) when dir in ~w(left right) do
     case Session.selection_ids(socket.assigns.session) do
       [] -> :ok
-      ids -> Intent.notify({:edit, &Editing.step(&1, &2, ids, direction(dir)), :select})
+      ids -> Intent.notify({:edit, Commands.step(ids, direction(dir)), :select})
     end
 
     {:noreply, socket}

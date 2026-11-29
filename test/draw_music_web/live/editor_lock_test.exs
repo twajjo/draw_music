@@ -73,6 +73,41 @@ defmodule DrawMusicWeb.EditorLockTest do
     assert has_element?(view, "#flash-error", "locked measures")
   end
 
+  describe "← / → with measures locked" do
+    test "music can't move into the locked run", %{view: view} do
+      lock(view, 1)
+      select_at(view, 0, 2880)
+      canvas_hook(view, "move", %{"dir" => "right"})
+
+      assert has_element?(view, "#flash-error", "Locked measures keep their music in")
+      assert {0, 2880, "C4", :quarter, 0} in notes_of(view)
+      assert {1, 0, "G4", :half, 0} in notes_of(view)
+    end
+
+    test "the run's music can't move out of it", %{view: view} do
+      lock(view, 1)
+      select_at(view, 1, 0)
+      canvas_hook(view, "move", %{"dir" => "left"})
+
+      assert has_element?(view, "#flash-error", "Locked measures keep their music in")
+      assert {1, 0, "G4", :half, 0} in notes_of(view)
+    end
+
+    test "inside the run, music moves as usual", %{view: view} do
+      lock(view, 0)
+      select_at(view, 0, 0)
+      canvas_hook(view, "move", %{"dir" => "right"})
+
+      refute has_element?(view, "#flash-error")
+      assert {0, 960, "C4", :quarter, 0} in notes_of(view)
+    end
+  end
+
+  defp select_at(view, bar, offset) do
+    note = Enum.find(Enum.at(session_of(view).score.measures, bar).notes, &(&1.offset == offset))
+    canvas_hook(view, "select", %{"ids" => [note.id]})
+  end
+
   defp lock(view, index) do
     session(view, fn session ->
       {:ok, session} = Session.lock_measure(session, index)
