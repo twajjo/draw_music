@@ -44,9 +44,19 @@ are gone.
 
 ## Status
 
-- **PR 1, the store (in review):** `DrawMusic.Drafts` (`put/3`, `fetch/2`,
+- **PR 1, the store (done, #91):** `DrawMusic.Drafts` (`put/3`, `fetch/2`,
   `delete/2`, straight on the public ETS table) and
   `DrawMusic.Drafts.Store` (owns the table, sweeps hourly; `sweep/1` on
   demand), with `Drafts.StoreState`. Options and state keys carry their
   units (`max_idle_ms`, `sweep_every_ms`), from the review. Started in the application before
   the endpoint. A draft is any term for now; PR 2 gives it a struct.
+- **PR 2, the editor keeps its draft (in review):**
+  `DrawMusicWeb.EditorSupport.Draft` (session, extras, composition; `key/2`)
+  and `DrawMusicWeb.EditorLive.KeepDraft`: `resume/1` on mount, an
+  `:after_render` hook that keeps the draft while there is unsaved work
+  (written only when it changed) and drops it once saved, and `forget/1`
+  for a save that opens another page. On the main page, details given
+  before the first save count as work. Undoing back to the saved score
+  still counts as unsaved (`Session.dirty?` is a flag), so the draft stays
+  until a save. Until PR 3, the only way to start the main page afresh is
+  to save the draft.

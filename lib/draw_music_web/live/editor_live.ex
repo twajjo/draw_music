@@ -45,7 +45,7 @@ defmodule DrawMusicWeb.EditorLive do
     View
   }
 
-  alias DrawMusicWeb.EditorLive.{Edit, Versions, ViewChanges}
+  alias DrawMusicWeb.EditorLive.{Edit, KeepDraft, Versions, ViewChanges}
 
   @impl true
   def handle_event("edit_details", _params, socket) do
@@ -157,6 +157,10 @@ defmodule DrawMusicWeb.EditorLive do
      |> assign(:editor_mode, :edit)
      |> assign(:extras, VersionExtras.from_version(version))
      |> assign(:view, View.from_user(socket.assigns.current_scope.user))
+     # Unsaved work kept from before a reload takes the place of what the
+     # address opened, and is kept from now on.
+     |> KeepDraft.resume()
+     |> KeepDraft.attach()
      |> Edit.assign_placeholder()
      |> lay_out_after_join()
      # Hooks taking some components' results before `handle_info/2`: the

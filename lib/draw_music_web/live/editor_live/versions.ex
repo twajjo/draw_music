@@ -24,7 +24,7 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   alias DrawMusic.Library.{Key, Version}
   alias DrawMusic.Music.{Context, Rekey, Session, Transpose}
   alias DrawMusicWeb.Editor.{Messages, VersionExtras}
-  alias DrawMusicWeb.EditorLive.Edit
+  alias DrawMusicWeb.EditorLive.{Edit, KeepDraft}
   alias DrawMusicWeb.EditorSupport.{Saving, Settings}
   alias Phoenix.LiveView.Socket
 
@@ -146,9 +146,11 @@ defmodule DrawMusicWeb.EditorLive.Versions do
 
   defp info(_message, socket), do: {:cont, socket}
 
+  # The page is left before it renders again, so its draft goes now.
   defp saved_and_open(socket, saved, message) do
     socket
     |> assign(:session, Session.saved(socket.assigns.session))
+    |> KeepDraft.forget()
     |> put_flash(:info, message)
     |> push_navigate(to: version_path(saved.key.composition.id, saved.key, saved.number))
   end

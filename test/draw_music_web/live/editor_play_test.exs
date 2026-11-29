@@ -337,7 +337,9 @@ defmodule DrawMusicWeb.EditorPlayTest do
     assert has_element?(view, "#transport[data-play-start='960']")
   end
 
-  test "nothing to play stays idle with a message", %{conn: conn} do
+  # Another user: this one's main page would bring back the setup's notes.
+  test "nothing to play stays idle with a message" do
+    %{conn: conn} = register_and_log_in_user(%{conn: build_conn()})
     {:ok, view, _html} = live(conn, ~p"/")
     play_mode(view)
     play(view)

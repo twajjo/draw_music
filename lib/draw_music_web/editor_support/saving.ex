@@ -1,8 +1,8 @@
 defmodule DrawMusicWeb.EditorSupport.Saving do
   @moduledoc """
-  What the editor needs to save a score: the name a new draft starts with,
-  the composition a "Save as" starts from, and how a refused save is told
-  to the user.
+  What the editor needs to save a score: the composition a new piece starts
+  as and its name, the composition a "Save as" starts from, and how a
+  refused save is told to the user.
   """
 
   alias DrawMusic.Library.{Composition, Version}
@@ -11,6 +11,10 @@ defmodule DrawMusicWeb.EditorSupport.Saving do
 
   # The credits and notes a new composition copies from the current one.
   @carried [:subtitle, :composer, :arranger, :lyricist, :copyright, :notes]
+
+  @doc "The composition a new, unsaved piece starts as: untitled, with no details."
+  @spec blank_composition() :: Composition.t()
+  def blank_composition, do: %Composition{name: @untitled, keys: []}
 
   @doc "What to tell the user when a save is refused with `changeset`."
   @spec error_message(Ecto.Changeset.t()) :: String.t()
