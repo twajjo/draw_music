@@ -38,6 +38,9 @@ defmodule DrawMusicWeb.Editor.Intent do
     * `{:instrument, program}`: make this GM program the version's
       instrument (unsaved until the version is saved; see
       `DrawMusicWeb.Editor.Transport`).
+    * `{:keys, keys}`: keys played on a MIDI keyboard
+      (`DrawMusicWeb.EditorSupport.KeysPlayed`), entered at the cursor as
+      one edit; the cursor moves on after them. Not in Play mode.
     * `:discard_draft`: drop the unsaved work brought back after a reload,
       and open the page afresh (see `DrawMusicWeb.Editor.RestoredNotice`).
   """
@@ -60,6 +63,7 @@ defmodule DrawMusicWeb.Editor.Intent do
           | {:settings, key(), map()}
           | {:transpose, key(), :nearest | :up | :down}
           | {:rekey, key()}
+          | {:keys, DrawMusicWeb.EditorSupport.KeysPlayed.t()}
           | :discard_draft
           | {:palette, palette_changes()}
           | {:mode, :edit | :play}

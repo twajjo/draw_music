@@ -61,6 +61,14 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
   end
 
   @doc """
+  How long played keys are entered: as held when the length rule is
+  `:held` and the browser timed them, else the palette's picked value.
+  """
+  @spec entry_length(:picked | :held, Armed.t() | nil, non_neg_integer() | nil) :: entry_length()
+  def entry_length(:held, _armed, held_ms) when is_integer(held_ms), do: {:held, held_ms}
+  def entry_length(_rule, armed, _held_ms), do: {:picked, picked(armed)}
+
+  @doc """
   The value and dots a held key is entered as: `held_ms` at `bpm` quarter
   notes a minute, rounded to the nearest of a whole note down to a 16th.
   """
