@@ -12,10 +12,12 @@ defmodule DrawMusic.Library do
   `key` and `key.composition` loaded.
   """
 
+  import Ecto.Changeset, only: [get_field: 2, put_change: 3]
   import Ecto.Query, warn: false
 
   alias DrawMusic.Accounts.Scope
-  alias DrawMusic.Library.{Composition, Import, Key, Version}
+  alias DrawMusic.Library.{Arrangement, Composition, Import, Key, Version}
+  alias DrawMusic.Music.Part
   alias DrawMusic.Repo
 
   @doc """
@@ -278,9 +280,14 @@ defmodule DrawMusic.Library do
       ) do
     true = owner?(scope, version.key.composition)
 
-    version
-    |> Version.changeset(attrs)
-    |> Repo.update()
+    changeset = Version.changeset(version, attrs)
+
+    # A new instrument puts the version in that instrument's arrangement.
+    with {:ok, arrangement} <- arrangement_for(version.key_id, get_field(changeset, :instrument)) do
+      changeset
+      |> put_change(:arrangement_id, arrangement.id)
+      |> Repo.update()
+    end
   end
 
   @doc """
@@ -294,6 +301,22 @@ defmodule DrawMusic.Library do
     composition
     |> Composition.changeset(attrs, scope)
     |> Repo.update()
+  end
+
+  # The key's arrangement of one grand-staff part on `instrument`, found or
+  # made.
+  defp arrangement_for(key_id, instrument) do
+    parts = [Part.grand(instrument)]
+
+    case Repo.get_by(Arrangement, key_id: key_id, signature: Part.signature(parts)) do
+      %Arrangement{} = arrangement ->
+        {:ok, arrangement}
+
+      nil ->
+        %Arrangement{key_id: key_id}
+        |> Arrangement.changeset(%{parts: Enum.map(parts, &Map.from_struct/1)})
+        |> Repo.insert()
+    end
   end
 
   defp delete_key_of(%Version{} = version) do
@@ -325,11 +348,13 @@ defmodule DrawMusic.Library do
     end
   end
 
+  # A version goes into its key's arrangement for its instrument (one
+  # grand-staff part), made if the key has none yet.
   defp insert_version(%Key{} = key, number, attrs) do
-    with {:ok, version} <-
-           %Version{key_id: key.id, number: number}
-           |> Version.changeset(attrs)
-           |> Repo.insert() do
+    changeset = Version.changeset(%Version{key_id: key.id, number: number}, attrs)
+
+    with {:ok, arrangement} <- arrangement_for(key.id, get_field(changeset, :instrument)),
+         {:ok, version} <- Repo.insert(put_change(changeset, :arrangement_id, arrangement.id)) do
       {:ok, %{version | key: key}}
     end
   end
