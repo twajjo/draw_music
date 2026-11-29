@@ -30,8 +30,7 @@ defmodule DrawMusicWeb.EditorLive do
   alias DrawMusic.Music.{Context, Session}
 
   alias DrawMusicWeb.{DetailsDialog, LayoutToggle, PaperToggle}
-  alias DrawMusicWeb.EditorSupport.Arming
-  alias DrawMusicWeb.EditorSupport.{Settings, VersionLookup}
+  alias DrawMusicWeb.EditorSupport.{Arming, KeyEntry, KeysPlayed, Settings, VersionLookup}
 
   alias DrawMusicWeb.Help.Shortcuts
 
@@ -76,7 +75,7 @@ defmodule DrawMusicWeb.EditorLive do
   # Play mode doesn't edit the score, step through its history or arm the
   # palette.
   def handle_info({:editor, intent}, %{assigns: %{editor_mode: :play}} = socket)
-      when is_tuple(intent) and elem(intent, 0) in [:edit, :history, :palette] do
+      when is_tuple(intent) and elem(intent, 0) in [:edit, :history, :keys, :palette] do
     {:noreply, socket}
   end
 
@@ -119,6 +118,18 @@ defmodule DrawMusicWeb.EditorLive do
   # (Leaving Play mode stops playback: `Editor.Transport` sees the mode.) A
   # range selected for playback shouldn't become an edit target, so entering
   # Edit narrows the selection to its first event; entering Play keeps it.
+  # Keys played on a MIDI keyboard: one edit at the cursor (else the
+  # start), as long as the palette's length rule says; the cursor follows.
+  def handle_info({:editor, {:keys, %KeysPlayed{} = keys}}, socket) do
+    %{palette: palette, session: session} = socket.assigns
+    length = KeyEntry.entry_length(palette.midi_length, palette.armed, keys.held_ms)
+
+    edit =
+      KeyEntry.edit(keys.midis, length, palette.row_kind, session.cursor || 0, palette.insert?)
+
+    {:noreply, Edit.edit_and_follow(socket, edit)}
+  end
+
   def handle_info({:editor, {:mode, mode}}, socket) when mode in [:edit, :play] do
     {:noreply,
      socket
@@ -161,7 +172,7 @@ defmodule DrawMusicWeb.EditorLive do
      |> assign(:composition, composition)
      |> assign(:version, version)
      |> assign(:session, Session.new(version.score, Context.from_version(version)))
-     |> assign(:palette, %PaletteState{})
+     |> assign(:palette, %PaletteState{midi_length: socket.assigns.current_scope.user.midi_length})
      # At most one dialog (or the right-click menu) is open at a time.
      |> assign(:dialog, nil)
      |> assign(:editor_mode, :edit)

@@ -79,9 +79,16 @@ breaks it into small PRs.
   default, `:held`), in `User.preferences_changeset/2` and a "Note entry"
   section of the Preferences form. PR 4 mentions the MIDI menu's session
   switch in that section's subtitle once the menu exists.
-- **PR 2, `KeyEntry` (in review):** `edit/5` (an edit for one key press
+- **PR 2, `KeyEntry` (done, #95):** `edit/5` (an edit for one key press
   or chord: spelled, split at middle C, a chord per staff, a rest on the
   treble staff on the rest row; it reports the placed ids), `held/2` (held
   milliseconds at a tempo, rounded from a whole note to a 16th), `picked/1`.
   `Placing.place_pitches/6` places given pitches with `place/5`'s rules,
   which now share a `prepare` step.
+- **PR 3, entry on the server (in review):** the `{:keys, keys}` intent
+  (`EditorSupport.KeysPlayed`, with `parse/1` for the browser's
+  `play_keys` params) is handled by `EditorLive`: one `KeyEntry` edit at
+  the cursor (else the start), the cursor following; ignored in Play mode.
+  The length rule is `PaletteState.midi_length`, the user's preference to
+  start with, which PR 4's menu changes for the session
+  (`KeyEntry.entry_length/3`).
