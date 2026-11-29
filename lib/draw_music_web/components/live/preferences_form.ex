@@ -292,7 +292,9 @@ defmodule DrawMusicWeb.PreferencesForm do
     <section id="note-entry" class="space-y-4">
       <.header>
         Note entry
-        <:subtitle>Playing notes in from a MIDI keyboard</:subtitle>
+        <:subtitle>
+          Playing notes in from a MIDI keyboard (the editor's MIDI menu switches this for a while)
+        </:subtitle>
       </.header>
       <div class="space-y-2">
         <p class="text-sm font-medium">Length of a played note</p>
