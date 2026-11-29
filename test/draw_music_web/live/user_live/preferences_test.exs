@@ -36,6 +36,18 @@ defmodule DrawMusicWeb.UserLive.PreferencesTest do
     assert has_element?(lv, "#unsaved-guard[data-dirty=false]")
   end
 
+  test "a played note's length is chosen with the rest, and saved", %{conn: conn, user: user} do
+    {:ok, lv, _html} = live(conn, ~p"/users/preferences")
+    assert has_element?(lv, "#preferences-form-midi-length-picked.btn-primary")
+
+    change(lv, %{midi_length: "held"})
+    assert has_element?(lv, "#preferences-form-midi-length-held.btn-primary")
+    assert Accounts.get_user!(user.id).midi_length == :picked
+
+    lv |> form("#preferences-form") |> render_submit()
+    assert Accounts.get_user!(user.id).midi_length == :held
+  end
+
   test "Cancel discards the changes and leaves", %{conn: conn, user: user} do
     {:ok, lv, _html} = live(conn, ~p"/users/preferences")
     change(lv, %{letter_staves: "true"})
