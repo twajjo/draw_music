@@ -83,3 +83,72 @@ piece stays exactly where it is.
 After the open staff and reading-aids work, and before or after 11b/11c, as
 you prefer. 11b moves the measure controls into `Editor.ScoreCanvas`, so
 doing locks after 11b avoids building them twice.
+
+## Re-checked against the code (2026-11-28)
+
+The design above stands. What has changed since it was written:
+
+- **The time-shifting edits today** are `Editing.insert_time/5` (placing
+  in Insert, lengthening, Insert paste, MIDI entry through
+  `EditorSupport.Placing`) and `Editing.delete/3` (deleting and cutting in
+  Insert). Shortening doesn't pull music back today; it leaves rests, and
+  stays that way. The callers live in `EditorSupport.Placing` and
+  `EditorSupport.Commands` (no longer `EditorPlacement`/`EditorCommands`),
+  and pass an `insert?` flag.
+- **The lock is editing state, like the cursor:** it goes in
+  `DrawMusic.Music.Session` (a `lock` field holding a
+  `DrawMusic.Music.MeasureLock`: the run `{first, last}` and the overflow
+  rule), so every component that has the session can see it, and undo
+  leaves it alone. Adding or deleting bars moves or shrinks the run.
+- **The measure controls** are drawn by `EditorComponents` from
+  `BarControl` positions, inside `Editor.ScoreCanvas` (11b is done), so the
+  lock is built once, there.
+
+## PRs
+
+1. **`MeasureLock`, pure:** the run and the overflow rule; choosing
+   (lock, extend at either end, start a new run elsewhere, unlock only at
+   an end, unlock all); the run kept right when bars are added or deleted;
+   its window in ticks. Tests.
+2. **The window in the edits:** `insert_time` and `delete` take an
+   optional window: inside it only music within the window moves, and
+   what would cross its end is refused (`:locked_full`) or dropped (cut at
+   the barline), as the rule says; the time freed by a delete is filled
+   with rests at the window's end. Tests.
+3. **The editor uses it:** `Session.lock`, kept across edits and undo and
+   moved with added or deleted bars; the Insert edits in `Placing` and
+   `Commands` (and so MIDI entry) pass the window when the edit starts in
+   the run; a click after the run's last bar is refused; the messages.
+   Tests through the editor.
+4. **The controls:** a lock button beside each bar's ⊕/⊖, the locked bars
+   tinted with a closed lock, and the lock's right-click menu (Refuse /
+   Drop the overflow, Unlock all). Tests.
+5. **The cheat sheet:** the lock, its menu, and a diagram; a user-guide
+   topic.
+
+## Decided (2026-11-28): a locked run is a wall both ways
+
+No music moves into, out of, or through a locked run.
+- **Inside the run:** Insert edits shift music only within it (as above).
+- **← / →:** a selection inside the run stays inside (a move past its edge
+  is refused, with a message); a selection outside can't move into it.
+- **Insert edits before the run:** the push stops at the run's first bar
+  line; music that would cross into the run is refused or dropped by the
+  run's overflow rule. The run's music never moves.
+- **Edits after the run:** as today, to the end of the piece.
+
+This narrows "edits in other measures work as today" (2026-11-14): it
+still holds after the run, but before it the run is the end of the line.
+
+So the window an Insert edit gets is the stretch it starts in: the run
+itself, the music before the run (up to its first bar line), or the music
+after it (to the end of the piece, no limit). PR 2 takes a window with an
+end; PR 3 picks the window from where the edit starts, and gives ← / →
+the same limits.
+
+## Status
+
+- **PR 1, `MeasureLock` (in review):** `DrawMusic.Music.MeasureLock`
+  (`first`, `last`, `overflow`): `toggle/2`, `locked?/2`,
+  `set_overflow/2`, `measure_inserted/2`, `measure_deleted/2`, `window/2`
+  and `window_at/3` (the run, up to it, or no limit). Nothing uses it yet.
