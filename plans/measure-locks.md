@@ -185,7 +185,7 @@ the same limits.
   2026-11-28). With the run a wall, that space belongs to the bar after the
   run, outside it, so the click acts there as it would without a lock; the
   2026-11-14 idea of refusing it predates the wall.
-- **PR 4, the controls (in review):** `Editor.MeasureLocks`, a
+- **PR 4, the controls (done, #105; and #104 lined Save up with Sheet):** `Editor.MeasureLocks`, a
   LiveComponent over the score in Edit mode: a lock beside each bar's ⊕/⊖
   (`EditorComponents.bar_controls/1` now gives both their positions), the
   locked bars tinted (`DrawMusicWeb.BarTint`) with their locks closed, and
@@ -193,3 +193,6 @@ the same limits.
   score's own menu): music pushed past "Is refused" / "Is dropped", and
   Unlock all. It reports changes as `{:session, fun}`; unlocking the
   middle of the run is refused with a message.
+- **PR 5, the cheat sheet (in review):** under Measures, "click a bar's
+  lock" (with a `:measure_lock` diagram) and "right-click a closed lock";
+  a user-guide topic; Phase 11 marked built in `plans/draw-music-plan.md`.

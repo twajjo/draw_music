@@ -52,6 +52,21 @@ defmodule DrawMusicWeb.Help.Shortcuts.Editing do
         modes: @edit,
         action: "Add a bar at the end"
       },
+      %Shortcut{
+        group: "Measures",
+        mouse: "click a bar's lock (beside ⊕/⊖)",
+        modes: @edit,
+        action:
+          "Lock bars so edits can't move music into, out of or through them: the locked bars are shaded and their locks closed. Click a lock to lock that bar; a bar next to the locked ones joins them, and one elsewhere starts afresh there. In Insert mode, placing, deleting, pasting, lengthening and MIDI entry then move music only inside the stretch they start in: inside the locked bars, before them (up to their first bar line), or after them as usual; ← / → keep a selection on its side. Unlock a bar at either end by clicking its lock again. The locks last until the editor is closed and are never saved",
+        diagram: :measure_lock
+      },
+      %Shortcut{
+        group: "Measures",
+        mouse: "right-click a closed lock",
+        modes: @edit,
+        action:
+          "What happens to music an edit would push past the locked bars: it Is refused (nothing changes, and you're told) or Is dropped (it goes, and a note crossing the edge is cut there). Unlock all is here too"
+      },
       # Editing
       %Shortcut{
         group: "Editing",
