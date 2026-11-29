@@ -176,7 +176,7 @@ the same limits.
   too), deleting and cutting, pasting and lengthening in `Commands`. A
   refusal says "Not enough room: that would push music past locked
   measures". Edits that don't move time stay two-argument.
-- **PR 3c, ← / → (in review):** `Commands.step/2` wraps `Editing.step/4`
+- **PR 3c, ← / → (done, #103):** `Commands.step/2` wraps `Editing.step/4`
   as a lock-taking edit: the selection must end up inside the stretch it
   started in (`MeasureLock.bounds_at/4`: before the run, the run, or after
   it), else `:locked_edge` ("Locked measures keep their music in, and other
@@ -185,3 +185,11 @@ the same limits.
   2026-11-28). With the run a wall, that space belongs to the bar after the
   run, outside it, so the click acts there as it would without a lock; the
   2026-11-14 idea of refusing it predates the wall.
+- **PR 4, the controls (in review):** `Editor.MeasureLocks`, a
+  LiveComponent over the score in Edit mode: a lock beside each bar's ⊕/⊖
+  (`EditorComponents.bar_controls/1` now gives both their positions), the
+  locked bars tinted (`DrawMusicWeb.BarTint`) with their locks closed, and
+  a locked bar's menu (right-click, through its colocated hook, before the
+  score's own menu): music pushed past "Is refused" / "Is dropped", and
+  Unlock all. It reports changes as `{:session, fun}`; unlocking the
+  middle of the run is refused with a message.

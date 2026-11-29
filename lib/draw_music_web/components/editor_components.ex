@@ -21,6 +21,25 @@ defmodule DrawMusicWeb.EditorComponents do
   @controls_raise 2.2
 
   @doc """
+  Where each bar's controls sit (`DrawMusicWeb.BarControl`), in percent of
+  the score's box, so they follow both layouts.
+  """
+  @spec bar_controls(DrawMusic.Engraving.Engraved.t()) :: [BarControl.t()]
+  def bar_controls(engraved) do
+    padding = ScoreComponents.padding()
+    total = engraved.width + 2 * padding
+
+    for system <- engraved.systems, m <- system.measures do
+      %BarControl{
+        index: m.index,
+        left: percent(m.x + padding, total),
+        top: percent(max(system.y - @controls_raise, 0), engraved.height),
+        end_left: percent(m.x + m.width + padding, total)
+      }
+    end
+  end
+
+  @doc """
   The cheat-sheet over the score, the current mode's groups first. It is
   always on the page, hidden: opening and closing it are browser-only JS
   commands (`show_help/1`, `hide_help/1`), with no trip to the server. The
@@ -77,18 +96,7 @@ defmodule DrawMusicWeb.EditorComponents do
   attr :target, :any, required: true, doc: "the component the buttons' events go to"
   @spec measure_controls(map()) :: Phoenix.LiveView.Rendered.t()
   def measure_controls(assigns) do
-    padding = ScoreComponents.padding()
-    total = assigns.engraved.width + 2 * padding
-
-    bars =
-      for system <- assigns.engraved.systems, m <- system.measures do
-        %BarControl{
-          index: m.index,
-          left: percent(m.x + padding, total),
-          top: percent(max(system.y - @controls_raise, 0), assigns.engraved.height),
-          end_left: percent(m.x + m.width + padding, total)
-        }
-      end
+    bars = bar_controls(assigns.engraved)
 
     assigns =
       assign(assigns, bars: bars, last: List.last(bars), filled: filled_bars(assigns.score))
