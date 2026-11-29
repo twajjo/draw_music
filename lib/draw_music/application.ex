@@ -12,8 +12,8 @@ defmodule DrawMusic.Application do
       DrawMusic.Repo,
       {DNSCluster, query: Application.get_env(:draw_music, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: DrawMusic.PubSub},
-      # Start a worker by calling: DrawMusic.Worker.start_link(arg)
-      # {DrawMusic.Worker, arg},
+      # Unsaved work, kept across reloads (`DrawMusic.Drafts`).
+      DrawMusic.Drafts.Store,
       # Start to serve requests, typically the last entry
       DrawMusicWeb.Endpoint
     ]

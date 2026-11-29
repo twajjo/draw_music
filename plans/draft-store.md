@@ -41,3 +41,12 @@ are gone.
 3. **Say so:** on resuming, a flash says unsaved changes were restored,
    with a way to discard them and start fresh. A cheat-sheet note (and a
    topic for the user guide).
+
+## Status
+
+- **PR 1, the store (in review):** `DrawMusic.Drafts` (`put/3`, `fetch/2`,
+  `delete/2`, straight on the public ETS table) and
+  `DrawMusic.Drafts.Store` (owns the table, sweeps hourly; `sweep/1` on
+  demand), with `Drafts.StoreState`. Options and state keys carry their
+  units (`max_idle_ms`, `sweep_every_ms`), from the review. Started in the application before
+  the endpoint. A draft is any term for now; PR 2 gives it a struct.
