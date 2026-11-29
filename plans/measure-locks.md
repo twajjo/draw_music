@@ -152,7 +152,7 @@ the same limits.
   (`first`, `last`, `overflow`): `toggle/2`, `locked?/2`,
   `set_overflow/2`, `measure_inserted/2`, `measure_deleted/2`, `window/2`
   and `window_at/3` (the run, up to it, or no limit). Nothing uses it yet.
-- **PR 2, the wall in the edits (in review):** `DrawMusic.Music.Wall`
+- **PR 2, the wall in the edits (done, #100):** `DrawMusic.Music.Wall`
   (`at_tick`, `overflow`); `Editing.insert_time/6` and `Editing.delete/4`
   take an optional wall: only music before it moves; what would cross it
   is refused (`:locked_full`, a new reason) or dropped (cut at the wall,
@@ -160,3 +160,15 @@ the same limits.
   nothing changes. Only the run's far edge needs a wall (an edit starting
   in the run never moves music before the edit), so `window_at/3`'s
   `from_tick` is for PR 3's ← / → limits.
+- **PR 3 is split in two.** Measures have ids that every edit, bar
+  insertion and deletion, and undo keep, so the lock is kept as its
+  measures' ids: it follows them with no bookkeeping, and PR 1's
+  `measure_inserted/2` and `measure_deleted/2` go.
+- **PR 3a, the lock in the session (in review):** `MeasureLock` by ids
+  (`run/2`, `toggle/3`, `locked?/3`, `window/3`, `window_at/4`, and
+  `wall_at/4` giving the `Wall` for an edit); `Session.lock`, with
+  `lock_measure/2`, `set_lock_overflow/2`, `unlock_all/1`, `wall_at/2`.
+- **PR 3b, the editor's edits (next):** the Insert edits in `Placing` and
+  `Commands` (and so MIDI entry) take `Session.wall_at/2` at their start;
+  ← / → stay within `window_at`'s bounds; a click after the run's last
+  bar is refused; the messages.
