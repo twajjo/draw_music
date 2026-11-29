@@ -27,7 +27,7 @@ defmodule DrawMusicWeb.Editor.NoteMenuTest do
     view |> element("#menu-staff-bass") |> render_click()
 
     assert_receive {:component_sent, {:editor, {:edit, fun}}}
-    {:ok, moved} = fun.(score, @ctx)
+    {:ok, moved} = Session.apply_edit(fun, score, @ctx)
     [bar | _rest] = moved.measures
     assert bar.notes |> Enum.map(&{&1.staff, &1.step}) |> Enum.sort() == [bass: 28, bass: 30]
 
@@ -41,7 +41,7 @@ defmodule DrawMusicWeb.Editor.NoteMenuTest do
 
     assert_receive {:component_sent, {:editor, {:edit, fun}}}
     assert_receive {:component_sent, {:editor, :close}}
-    assert {:ok, %Score{} = split, _halves} = fun.(score, @ctx)
+    assert {:ok, %Score{} = split, _halves} = Session.apply_edit(fun, score, @ctx)
     assert length(note_ids(split)) == 3
   end
 
@@ -66,7 +66,7 @@ defmodule DrawMusicWeb.Editor.NoteMenuTest do
     assert_receive {:component_sent, {:editor, {:session, _copy}}}
     assert_receive {:component_sent, {:editor, {:edit, delete}}}
     assert_receive {:component_sent, {:editor, :close}}
-    assert {:ok, cut} = delete.(score, @ctx)
+    assert {:ok, cut} = Session.apply_edit(delete, score, @ctx)
     assert note_ids(cut) == [notes.e4.id]
   end
 
@@ -82,7 +82,7 @@ defmodule DrawMusicWeb.Editor.NoteMenuTest do
 
     assert_receive {:component_sent, {:editor, {:edit, paste, :follow}}}
     assert_receive {:component_sent, {:editor, :close}}
-    {:ok, pasted, _ids} = paste.(score, @ctx)
+    {:ok, pasted, _ids} = Session.apply_edit(paste, score, @ctx)
     [bar | _rest] = pasted.measures
 
     assert bar.notes |> Enum.map(&{&1.offset, &1.step}) |> Enum.sort() == [

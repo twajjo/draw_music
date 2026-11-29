@@ -14,14 +14,14 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
       down to a 16th, dots allowed, at the tempo where they go (`held/2`);
     * with the palette on rests, a rest of that length goes on the treble
       staff, whatever the keys;
-    * Insert and Overlay apply as for a click (`Placing.place_pitches/6`),
-      and a bar is added past the end.
+    * Insert and Overlay apply as for a click (`Placing.place_pitches/7`),
+      locked measures included, and a bar is added past the end.
 
   The edit reports the ids of what it placed, so the cursor can move on
   after it.
   """
 
-  alias DrawMusic.Music.{Duration, Pitch, Score, TempoMap, Timeline}
+  alias DrawMusic.Music.{Duration, Pitch, TempoMap, Timeline}
   alias DrawMusicWeb.EditorSupport.{Armed, PlacementTarget, Placing}
 
   @middle_c_midi 60
@@ -51,12 +51,12 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
   mode if `insert?`.
   """
   @spec edit([0..127, ...], entry_length(), :note | :rest, non_neg_integer(), boolean()) ::
-          (Score.t(), DrawMusic.Music.Context.t() -> term())
+          DrawMusic.Music.Session.edit()
   def edit([_ | _] = midis, length, row_kind, at_tick, insert?) do
-    fn score, ctx ->
+    fn score, ctx, lock ->
       armed = armed(row_kind, length_at(length, score, ctx, at_tick))
       target = target_at(score, ctx, at_tick)
-      enter(score, ctx, armed, target, staves(midis, ctx), insert?)
+      enter(score, ctx, armed, target, staves(midis, ctx), insert?, lock)
     end
   end
 
@@ -93,15 +93,18 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
   end
 
   # A rest goes on the treble staff whatever was played.
-  defp enter(score, ctx, %Armed{kind: :rest} = armed, target, _staves, insert?) do
-    with {:ok, score, id} <- Placing.place(score, ctx, armed, %{target | staff: :treble}, insert?) do
+  defp enter(score, ctx, %Armed{kind: :rest} = armed, target, _staves, insert?, lock) do
+    with {:ok, score, id} <-
+           Placing.place(score, ctx, armed, %{target | staff: :treble}, insert?, lock) do
       {:ok, score, [id]}
     end
   end
 
-  defp enter(score, ctx, armed, target, staves, insert?) do
+  defp enter(score, ctx, armed, target, staves, insert?, lock) do
     Enum.reduce_while(staves, {:ok, score, []}, fn {staff, pitches}, {:ok, score, ids} ->
-      case Placing.place_pitches(score, ctx, armed, %{target | staff: staff}, pitches, insert?) do
+      target = %{target | staff: staff}
+
+      case Placing.place_pitches(score, ctx, armed, target, pitches, insert?, lock) do
         {:ok, score, placed} -> {:cont, {:ok, score, ids ++ List.wrap(placed)}}
         {:error, reason} -> {:halt, {:error, reason}}
       end

@@ -42,6 +42,13 @@ defmodule DrawMusic.Music.Session do
             redo: [],
             dirty?: false
 
+  @typedoc "An edit `edit/2` applies: on the score and context, and the lock if it moves music in time."
+  @type edit() ::
+          (Score.t(), Context.t() -> edit_result())
+          | (Score.t(), Context.t(), MeasureLock.t() | nil -> edit_result())
+
+  @type edit_result() :: {:ok, Score.t()} | {:ok, Score.t(), term()} | {:error, term()}
+
   @type t :: %__MODULE__{
           score: Score.t(),
           ctx: Context.t(),
@@ -58,6 +65,18 @@ defmodule DrawMusic.Music.Session do
   @spec change_context(t(), Context.t(), Score.t()) :: t()
   def change_context(%__MODULE__{} = session, %Context{} = ctx, %Score{} = score) do
     record(session, score, ctx)
+  end
+
+  @doc """
+  Runs `edit` on `score` read against `ctx`, giving it `lock` if it takes
+  one (an edit that moves music in time); no history is kept.
+  """
+  @spec apply_edit(edit(), Score.t(), Context.t(), MeasureLock.t() | nil) :: edit_result()
+  def apply_edit(edit, %Score{} = score, %Context{} = ctx, lock \\ nil) do
+    case edit do
+      edit when is_function(edit, 3) -> edit.(score, ctx, lock)
+      edit when is_function(edit, 2) -> edit.(score, ctx)
+    end
   end
 
   @spec clear_selection(t()) :: t()
@@ -94,12 +113,13 @@ defmodule DrawMusic.Music.Session do
   Applies an edit: `fun.(score, ctx)` returns `{:ok, score}`, `{:ok, score,
   extra}` or `{:error, reason}`. On success returns `{:ok, session, extra}`
   (extra is nil when the edit gives none) with the old state undoable.
+
+  An edit that moves music in time takes the lock too, `fun.(score, ctx,
+  lock)`, so it can stop at the locked run's walls (`wall_at/2`).
   """
-  @spec edit(t(), (Score.t(), Context.t() ->
-                     {:ok, Score.t()} | {:ok, Score.t(), term()} | {:error, term()})) ::
-          {:ok, t(), term()} | {:error, term()}
-  def edit(%__MODULE__{} = session, fun) when is_function(fun, 2) do
-    case fun.(session.score, session.ctx) do
+  @spec edit(t(), edit()) :: {:ok, t(), term()} | {:error, term()}
+  def edit(%__MODULE__{} = session, fun) when is_function(fun, 2) or is_function(fun, 3) do
+    case apply_edit(fun, session.score, session.ctx, session.lock) do
       {:ok, score} -> {:ok, maybe_record(session, score), nil}
       {:ok, score, extra} -> {:ok, maybe_record(session, score), extra}
       {:error, _reason} = error -> error

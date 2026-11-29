@@ -5,10 +5,21 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
   `parse/1` validates a `place` event's params (they come from the
   browser) into a `DrawMusicWeb.EditorSupport.PlacementTarget`; `place/5`
   composes the `Editing` calls for a note, rest or chord, first making room
-  in Insert mode; `place_pitches/6` does the same for given pitches.
+  in Insert mode; `place_pitches/7` does the same for given pitches.
   """
 
-  alias DrawMusic.Music.{Chords, Context, Duration, Editing, Pitch, Placement, Score, Timeline}
+  alias DrawMusic.Music.{
+    Chords,
+    Context,
+    Duration,
+    Editing,
+    MeasureLock,
+    Pitch,
+    Placement,
+    Score,
+    Timeline
+  }
+
   alias DrawMusicWeb.EditorSupport.{Armed, PlacementTarget}
 
   @staves %{"treble" => :treble, "bass" => :bass}
@@ -58,17 +69,28 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
   the time it covers. Either way it may run over a bar line. A target in
   the bar just after the last one (the browser sends that for a click
   after the last bar's music) adds that bar first.
+
+  With measures locked (`lock`), Insert moves music only up to the wall the
+  placing meets (`MeasureLock.wall_at/4`): what would be pushed past it is
+  refused or dropped, as the lock says.
   """
-  @spec place(Score.t(), Context.t(), Armed.t(), PlacementTarget.t(), boolean()) ::
-          {:ok, Score.t(), Ecto.UUID.t() | [Ecto.UUID.t()]} | {:error, Editing.reason()}
+  @spec place(
+          Score.t(),
+          Context.t(),
+          Armed.t(),
+          PlacementTarget.t(),
+          boolean(),
+          MeasureLock.t() | nil
+        ) :: {:ok, Score.t(), Ecto.UUID.t() | [Ecto.UUID.t()]} | {:error, Editing.reason()}
   def place(
         %Score{} = score,
         %Context{} = ctx,
         %Armed{} = armed,
         %PlacementTarget{} = target,
-        insert?
+        insert?,
+        lock \\ nil
       ) do
-    with {:ok, score, target} <- prepare(score, ctx, armed, target, insert?) do
+    with {:ok, score, target} <- prepare(score, ctx, armed, target, insert?, lock) do
       put(score, ctx, armed, placement(armed, target, insert?), target)
     end
   end
@@ -86,10 +108,19 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
           Armed.t(),
           PlacementTarget.t(),
           [{integer(), -2..2}, ...],
-          boolean()
+          boolean(),
+          MeasureLock.t() | nil
         ) :: {:ok, Score.t(), Ecto.UUID.t() | [Ecto.UUID.t()]} | {:error, Editing.reason()}
-  def place_pitches(score, ctx, %Armed{} = armed, %PlacementTarget{} = target, pitches, insert?) do
-    with {:ok, score, target} <- prepare(score, ctx, armed, target, insert?) do
+  def place_pitches(
+        score,
+        ctx,
+        %Armed{} = armed,
+        %PlacementTarget{} = target,
+        pitches,
+        insert?,
+        lock \\ nil
+      ) do
+    with {:ok, score, target} <- prepare(score, ctx, armed, target, insert?, lock) do
       placement = placement(armed, target, insert?)
 
       case pitches do
@@ -144,10 +175,12 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
     end
   end
 
-  defp make_room(score, _ctx, _armed, _target, _start, false), do: {:ok, score}
+  defp make_room(score, _ctx, _armed, _target, _start, false, _lock), do: {:ok, score}
 
-  defp make_room(score, ctx, armed, target, start, true) do
-    Editing.insert_time(score, ctx, start, Duration.ticks(armed.value, armed.dots), target.staff)
+  defp make_room(score, ctx, armed, target, start, true, lock) do
+    ticks = Duration.ticks(armed.value, armed.dots)
+    wall = MeasureLock.wall_at(lock, score, ctx, start)
+    Editing.insert_time(score, ctx, start, ticks, target.staff, wall)
   end
 
   defp non_neg(value) do
@@ -185,11 +218,11 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
 
   # The bar added if the target is just past the end, and in Insert the
   # landing found and room made: the target to place at.
-  defp prepare(score, ctx, armed, target, insert?) do
+  defp prepare(score, ctx, armed, target, insert?, lock) do
     with {:ok, score} <- bar_for(score, ctx, target),
          {:ok, start} <- start_of(score, ctx, target),
          {:ok, score, target, start} <- landing(score, ctx, target, start, insert?),
-         {:ok, score} <- make_room(score, ctx, armed, target, start, insert?) do
+         {:ok, score} <- make_room(score, ctx, armed, target, start, insert?, lock) do
       {:ok, score, target}
     end
   end

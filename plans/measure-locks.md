@@ -164,11 +164,18 @@ the same limits.
   insertion and deletion, and undo keep, so the lock is kept as its
   measures' ids: it follows them with no bookkeeping, and PR 1's
   `measure_inserted/2` and `measure_deleted/2` go.
-- **PR 3a, the lock in the session (in review):** `MeasureLock` by ids
+- **PR 3a, the lock in the session (done, #101):** `MeasureLock` by ids
   (`run/2`, `toggle/3`, `locked?/3`, `window/3`, `window_at/4`, and
   `wall_at/4` giving the `Wall` for an edit); `Session.lock`, with
   `lock_measure/2`, `set_lock_overflow/2`, `unlock_all/1`, `wall_at/2`.
-- **PR 3b, the editor's edits (next):** the Insert edits in `Placing` and
-  `Commands` (and so MIDI entry) take `Session.wall_at/2` at their start;
-  ← / → stay within `window_at`'s bounds; a click after the run's last
-  bar is refused; the messages.
+- **PR 3b, the editor's Insert edits (in review):** `Session.edit/2`
+  also takes three-argument edits, `(score, ctx, lock)`, and passes the
+  session's lock (`Session.apply_edit/4` runs either kind, for tests). The
+  edits that move music in time take it and stop at the wall where they
+  start: placing (`Placing.place/6`, `place_pitches/7`, so MIDI entry
+  too), deleting and cutting, pasting and lengthening in `Commands`. A
+  refusal says "Not enough room: that would push music past locked
+  measures". Edits that don't move time stay two-argument.
+- **PR 3c, moves and the run's end (next):** ← / → stay on their side of
+  the run's edges (`MeasureLock.window_at/4`); a click after the run's
+  last bar is refused.

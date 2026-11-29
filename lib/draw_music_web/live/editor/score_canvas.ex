@@ -232,7 +232,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
 
     case Placing.parse(params) do
       {:ok, target} ->
-        Intent.notify({:edit, &Placing.place(&1, &2, armed, target, insert?), :follow})
+        Intent.notify({:edit, &Placing.place(&1, &2, armed, target, insert?, &3), :follow})
 
       :error ->
         Intent.notify({:flash, :error, Messages.refused(:invalid)})

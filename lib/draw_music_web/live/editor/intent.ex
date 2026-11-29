@@ -10,7 +10,9 @@ defmodule DrawMusicWeb.Editor.Intent do
       `@dialog` values, e.g. `:save_as`).
     * `:close`: close the open dialog.
     * `{:edit, fun}`: apply an edit to the score, undoably. `fun` is a
-      `DrawMusic.Music.Session.edit/2` function, `(score, ctx -> result)`.
+      `DrawMusic.Music.Session.edit/2` function, `(score, ctx -> result)`,
+      or `(score, ctx, lock -> result)` for one that stops at locked
+      measures.
     * `{:edit, fun, :select}`: the same, and select what it reports
       (`{:ok, score, ids}`).
     * `{:edit, fun, :follow}`: the same, and put the cursor just after
@@ -49,7 +51,7 @@ defmodule DrawMusicWeb.Editor.Intent do
 
   @type key :: {-7..7, :major | :minor}
 
-  @type edit :: (DrawMusic.Music.Score.t(), DrawMusic.Music.Context.t() -> term())
+  @type edit :: DrawMusic.Music.Session.edit()
 
   @type t ::
           {:open, atom() | tuple()}
