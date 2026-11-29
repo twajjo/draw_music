@@ -55,7 +55,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   alias DrawMusicWeb.EditorSupport.{Arming, Geometry, Placing}
   alias DrawMusicWeb.EditorSupport.{Commands, ContextMenu, TempoTarget}
 
-  alias DrawMusicWeb.Editor.{Intent, Messages}
+  alias DrawMusicWeb.Editor.{Intent, MeasureLocks, Messages}
   alias DrawMusicWeb.Score.{PlaybackPayload, Svg}
 
   # Edit mode's events; Play mode ignores them.
@@ -329,6 +329,13 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
           engraved={@engraved}
           score={@session.score}
           target={@myself}
+        />
+        <.live_component
+          :if={@editor_mode == :edit}
+          module={MeasureLocks}
+          id="measure-locks"
+          session={@session}
+          engraved={@engraved}
         />
       </.surface>
     </div>
