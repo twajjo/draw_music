@@ -1,7 +1,7 @@
 defmodule DrawMusicWeb.EditorSupport.KeyEntryTest do
   use ExUnit.Case, async: true
 
-  alias DrawMusic.Music.{Context, Score}
+  alias DrawMusic.Music.{Context, Score, Session}
   alias DrawMusic.MusicHelpers
   alias DrawMusicWeb.EditorSupport.{Armed, KeyEntry}
 
@@ -83,23 +83,31 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntryTest do
 
     test "Insert puts the keys in front of what's there and moves it right" do
       ctx = %Context{}
-      {:ok, score, _ids} = KeyEntry.edit([62], @quarter, :note, 0, false).(Score.new(1), ctx)
 
-      {:ok, score, _ids} = KeyEntry.edit([60], @quarter, :note, 0, true).(score, ctx)
+      {:ok, score, _ids} =
+        Session.apply_edit(KeyEntry.edit([62], @quarter, :note, 0, false), Score.new(1), ctx)
+
+      {:ok, score, _ids} =
+        Session.apply_edit(KeyEntry.edit([60], @quarter, :note, 0, true), score, ctx)
+
       assert MusicHelpers.notes(score) == [{0, 0, "C4", :quarter, 0}, {0, 960, "D4", :quarter, 0}]
     end
 
     test "Overlay replaces what the keys cover" do
       ctx = %Context{}
-      {:ok, score, _ids} = KeyEntry.edit([62], @quarter, :note, 0, false).(Score.new(1), ctx)
 
-      {:ok, score, _ids} = KeyEntry.edit([60], @quarter, :note, 0, false).(score, ctx)
+      {:ok, score, _ids} =
+        Session.apply_edit(KeyEntry.edit([62], @quarter, :note, 0, false), Score.new(1), ctx)
+
+      {:ok, score, _ids} =
+        Session.apply_edit(KeyEntry.edit([60], @quarter, :note, 0, false), score, ctx)
+
       assert MusicHelpers.notes(score) == [{0, 0, "C4", :quarter, 0}]
     end
   end
 
   defp enter(midis, length, row_kind, at_tick, ctx \\ %Context{}) do
-    KeyEntry.edit(midis, length, row_kind, at_tick, false).(Score.new(1), ctx)
+    Session.apply_edit(KeyEntry.edit(midis, length, row_kind, at_tick, false), Score.new(1), ctx)
   end
 
   defp staves(score), do: for(m <- score.measures, n <- m.notes, uniq: true, do: n.staff)

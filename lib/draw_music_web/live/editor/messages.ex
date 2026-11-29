@@ -19,7 +19,9 @@ defmodule DrawMusicWeb.Editor.Messages do
     past_end: "That's past the end of the score",
     invalid_tempo: "A rit. or accel. has to end after it starts",
     same_tempo: "A rit. or accel. has to reach a different tempo",
-    opening_beat: "The opening tempo is set in Score settings"
+    opening_beat: "The opening tempo is set in Score settings",
+    locked_full:
+      "Not enough room: that would push music past locked measures (right-click a lock to drop what doesn't fit)"
   }
 
   @doc "What to tell the user when an edit is refused for `reason`."

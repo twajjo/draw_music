@@ -1,19 +1,21 @@
 defmodule DrawMusicWeb.EditorSupport.Commands do
   @moduledoc """
   The edits behind the editor's gestures, menus and keys, each built as a
-  function of `(score, ctx)` for `DrawMusic.Music.Session.edit/2`. Event
+  function of `(score, ctx)` for `DrawMusic.Music.Session.edit/2`, or of
+  `(score, ctx, lock)` for those that move music in time in Insert mode
+  (deleting, pasting, lengthening), which stop at the locked measures'
+  walls (`DrawMusic.Music.MeasureLock.wall_at/4`). Event
   params come from the browser: names are only looked up, never turned into
   atoms.
   """
 
   alias DrawMusic.Music.{
     Clipboard,
-    Context,
     Duration,
     Editing,
+    MeasureLock,
     Note,
     Pitch,
-    Score,
     TempoEditing,
     Timeline
   }
@@ -22,9 +24,7 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
   alias DrawMusicWeb.EditorSupport.ContextMenu
 
   @typedoc "An edit for `DrawMusic.Music.Session.edit/2`."
-  @type edit ::
-          (Score.t(), Context.t() ->
-             {:ok, Score.t()} | {:ok, Score.t(), term()} | {:error, Editing.reason()})
+  @type edit :: DrawMusic.Music.Session.edit()
 
   # {scale steps, semitones} of the intervals offered in the menu.
   @intervals %{
@@ -62,10 +62,10 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
   """
   @spec delete([Ecto.UUID.t()], boolean()) :: edit()
   def delete(ids, insert?) do
-    fn score, ctx ->
+    fn score, ctx, lock ->
       tempo_ids = MapSet.new(TempoEditing.ids(score))
       {tempos, events} = Enum.split_with(ids, &(&1 in tempo_ids))
-      delete_events(TempoEditing.remove(score, tempos), ctx, events, insert?)
+      delete_events(TempoEditing.remove(score, tempos), ctx, events, insert?, lock)
     end
   end
 
@@ -181,8 +181,10 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
       |> Enum.map(& &1.event.staff)
       |> Enum.uniq()
 
-    fn score, ctx ->
-      with {:ok, score} <- make_room_to_paste(score, ctx, insert?, ids, staves, at, length) do
+    fn score, ctx, lock ->
+      wall = MeasureLock.wall_at(lock, score, ctx, at)
+
+      with {:ok, score} <- make_room_to_paste(score, ctx, insert?, ids, staves, at, length, wall) do
         Editing.paste(score, ctx, clipboard, at)
       end
     end
@@ -242,9 +244,18 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
     &Editing.transpose_interval(&1, &2, ids, steps * sign, semitones * sign)
   end
 
-  defp delete_events(score, _ctx, [], _insert?), do: {:ok, score}
-  defp delete_events(score, ctx, ids, false = _insert?), do: Editing.remove(score, ctx, ids)
-  defp delete_events(score, ctx, ids, true = _insert?), do: Editing.delete(score, ctx, ids)
+  defp delete_events(score, _ctx, [], _insert?, _lock), do: {:ok, score}
+
+  defp delete_events(score, ctx, ids, false = _insert?, _lock),
+    do: Editing.remove(score, ctx, ids)
+
+  # Insert closes the gap, up to the wall the first deleted item meets.
+  defp delete_events(score, ctx, ids, true = _insert?, lock) do
+    wanted = MapSet.new(ids)
+    starts = for entry <- Timeline.flatten(score, ctx), entry.event.id in wanted, do: entry.start
+    wall = if starts == [], do: nil, else: MeasureLock.wall_at(lock, score, ctx, Enum.min(starts))
+    Editing.delete(score, ctx, ids, wall)
+  end
 
   # The notes and rests among `ids`, in score order.
   defp events(score, ctx, ids) do
@@ -259,10 +270,10 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
     end
   end
 
-  defp fit_length(score, ctx, entry, value, dots, insert?) do
+  defp fit_length(score, ctx, entry, value, dots, insert?, lock) do
     extra = Duration.ticks(value, dots) - entry.ticks
 
-    with {:ok, score} <- make_room(score, ctx, entry, extra, insert?) do
+    with {:ok, score} <- make_room(score, ctx, entry, extra, insert?, lock) do
       Editing.set_value(score, ctx, Editing.chord_ids(score, ctx, entry.event.id), value, dots)
     end
   end
@@ -272,18 +283,18 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
       Note.midi(entry.event) == Note.midi(from.event)
   end
 
-  defp insert_on(score, _ctx, [], _at, _length), do: {:ok, score}
+  defp insert_on(score, _ctx, [], _at, _length, _wall), do: {:ok, score}
 
-  defp insert_on(score, ctx, [staff | rest], at, length) do
-    with {:ok, score} <- Editing.insert_time(score, ctx, at, length, staff) do
-      insert_on(score, ctx, rest, at, length)
+  defp insert_on(score, ctx, [staff | rest], at, length, wall) do
+    with {:ok, score} <- Editing.insert_time(score, ctx, at, length, staff, wall) do
+      insert_on(score, ctx, rest, at, length, wall)
     end
   end
 
   # Sets a new length (or toggles the dot); in Insert mode a longer length
   # first moves later music on that staff right to make room.
   defp lengthen(id, value, dots, insert?) do
-    fn score, ctx ->
+    fn score, ctx, lock ->
       case Enum.find(Timeline.flatten(score, ctx), &(&1.event.id == id)) do
         nil ->
           {:error, :not_found}
@@ -295,26 +306,29 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
             entry,
             value || entry.event.value,
             new_dots(entry, dots),
-            insert?
+            insert?,
+            lock
           )
       end
     end
   end
 
-  defp make_room(score, ctx, entry, extra, true = _insert?) when extra > 0 do
-    Editing.insert_time(score, ctx, entry.start + entry.ticks, extra, entry.event.staff)
+  defp make_room(score, ctx, entry, extra, true = _insert?, lock) when extra > 0 do
+    wall = MeasureLock.wall_at(lock, score, ctx, entry.start)
+    Editing.insert_time(score, ctx, entry.start + entry.ticks, extra, entry.event.staff, wall)
   end
 
-  defp make_room(score, _ctx, _entry, _extra, _insert?), do: {:ok, score}
+  defp make_room(score, _ctx, _entry, _extra, _insert?, _lock), do: {:ok, score}
 
   # Before a paste: Insert makes room on each staff; Overlay takes the
   # selection out and clears the clipboard's time.
-  defp make_room_to_paste(score, ctx, true = _insert?, _ids, staves, at, length) do
-    insert_on(score, ctx, staves, at, length)
+  # (`wall`: where Insert must stop, for locked measures.)
+  defp make_room_to_paste(score, ctx, true = _insert?, _ids, staves, at, length, wall) do
+    insert_on(score, ctx, staves, at, length, wall)
   end
 
-  defp make_room_to_paste(score, ctx, false = _insert?, ids, staves, at, length) do
-    with {:ok, score} <- delete_events(score, ctx, ids, false) do
+  defp make_room_to_paste(score, ctx, false = _insert?, ids, staves, at, length, _wall) do
+    with {:ok, score} <- delete_events(score, ctx, ids, false, nil) do
       Editing.clear_time(score, ctx, at, at + length, staves)
     end
   end
@@ -329,9 +343,9 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
   defp refused(reason), do: fn _score, _ctx -> {:error, reason} end
 
   # A 256th takes no dot, a 128th one more at most.
-  defp set_length(score, ctx, entry, value, dots, insert?) do
+  defp set_length(score, ctx, entry, value, dots, insert?, lock) do
     case Duration.dots_allowed?(value, dots) do
-      true -> fit_length(score, ctx, entry, value, dots, insert?)
+      true -> fit_length(score, ctx, entry, value, dots, insert?, lock)
       false -> {:error, :unrepresentable}
     end
   end
