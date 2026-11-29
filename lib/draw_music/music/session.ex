@@ -13,15 +13,31 @@ defmodule DrawMusic.Music.Session do
   keyboard, the next entry) goes. A click on empty music puts it there
   (`put_cursor/2`); selecting one note or rest puts it just after it. It
   never sits past the score's end: edits, undo and redo bring it back.
+
+  The **lock** is a run of locked measures (`DrawMusic.Music.MeasureLock`),
+  or nil: a wall for edits that move music in time (`wall_at/2`). It
+  follows its measures through edits and undo, and isn't saved.
   """
 
-  alias DrawMusic.Music.{Context, Editing, Entry, Fillers, Note, Rest, Score, Timeline}
+  alias DrawMusic.Music.{
+    Context,
+    Editing,
+    Entry,
+    Fillers,
+    MeasureLock,
+    Note,
+    Rest,
+    Score,
+    Timeline,
+    Wall
+  }
 
   defstruct score: nil,
             ctx: %Context{},
             selection: MapSet.new(),
             cursor: nil,
             clipboard: nil,
+            lock: nil,
             undo: [],
             redo: [],
             dirty?: false
@@ -32,6 +48,7 @@ defmodule DrawMusic.Music.Session do
           selection: MapSet.t(Ecto.UUID.t()),
           cursor: non_neg_integer() | nil,
           clipboard: DrawMusic.Music.Clipboard.t() | nil,
+          lock: MeasureLock.t() | nil,
           undo: [{Score.t(), Context.t()}],
           redo: [{Score.t(), Context.t()}],
           dirty?: boolean()
@@ -100,6 +117,18 @@ defmodule DrawMusic.Music.Session do
   @spec find_event(t(), Ecto.UUID.t()) :: Note.t() | Rest.t() | nil
   def find_event(%__MODULE__{score: score}, id) do
     Enum.find_value(score.measures, fn m -> Enum.find(m.notes ++ m.rests, &(&1.id == id)) end)
+  end
+
+  @doc """
+  Clicks measure `index`'s lock (see `MeasureLock.toggle/3`): the run
+  grows, shrinks or starts afresh; a measure in the middle of the run
+  can't be unlocked.
+  """
+  @spec lock_measure(t(), non_neg_integer()) :: {:ok, t()} | {:error, :middle_of_run}
+  def lock_measure(%__MODULE__{lock: lock, score: score} = session, index) do
+    with {:ok, lock} <- MeasureLock.toggle(lock, score, index) do
+      {:ok, %{session | lock: lock}}
+    end
   end
 
   @doc """
@@ -193,6 +222,14 @@ defmodule DrawMusic.Music.Session do
   @spec selection_ids(t()) :: [Ecto.UUID.t()]
   def selection_ids(%__MODULE__{selection: selection}), do: MapSet.to_list(selection)
 
+  @doc "What happens to music pushed past the locked run's walls: `:refuse` or `:drop`."
+  @spec set_lock_overflow(t(), MeasureLock.overflow()) :: t()
+  def set_lock_overflow(%__MODULE__{lock: nil} = session, _overflow), do: session
+
+  def set_lock_overflow(%__MODULE__{lock: lock} = session, overflow) do
+    %{session | lock: MeasureLock.set_overflow(lock, overflow)}
+  end
+
   @doc """
   Adds `id` to the selection, or removes it if already selected; a silent
   bar's rests go in or out together.
@@ -222,6 +259,19 @@ defmodule DrawMusic.Music.Session do
     }
     |> prune_selection()
     |> clamp_cursor()
+  end
+
+  @doc "Unlocks every measure."
+  @spec unlock_all(t()) :: t()
+  def unlock_all(%__MODULE__{} = session), do: %{session | lock: nil}
+
+  @doc """
+  The wall an edit starting at tick `at` meets (see
+  `MeasureLock.wall_at/4`), or nil when nothing is locked in its way.
+  """
+  @spec wall_at(t(), non_neg_integer()) :: Wall.t() | nil
+  def wall_at(%__MODULE__{lock: lock, score: score, ctx: ctx}, at) do
+    MeasureLock.wall_at(lock, score, ctx, at)
   end
 
   # A cursor past the score's end (after an edit shortened it) goes back to
