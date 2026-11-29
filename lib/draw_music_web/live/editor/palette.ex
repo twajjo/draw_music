@@ -254,7 +254,8 @@ defmodule DrawMusicWeb.Editor.Palette do
         target={@myself}
       />
       {render_slot(@play_controls)}
-      <div class="col-start-4 row-start-1 ml-3 flex items-stretch gap-1">
+      <%!-- Both rows end flush right, so Save sits over Sheet. --%>
+      <div class="col-start-4 row-start-1 ml-3 flex items-stretch justify-end gap-1">
         <.help_button />
         {render_slot(@trailing)}
       </div>
