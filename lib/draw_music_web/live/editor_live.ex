@@ -35,6 +35,7 @@ defmodule DrawMusicWeb.EditorLive do
   alias DrawMusicWeb.Help.Shortcuts
 
   alias DrawMusicWeb.Editor.{
+    MidiMenu,
     Palette,
     PaletteState,
     RestoredNotice,
@@ -259,6 +260,12 @@ defmodule DrawMusicWeb.EditorLive do
           />
         </:trailing>
         <:below_trailing>
+          <.live_component
+            module={MidiMenu}
+            id="midi-menu"
+            editor_mode={@editor_mode}
+            midi_length={@palette.midi_length}
+          />
           <.live_component module={PaperToggle} id="score-paper-toggle" paper={@view.paper} />
         </:below_trailing>
       </.live_component>

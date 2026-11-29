@@ -67,11 +67,13 @@ breaks it into small PRs.
    the browser (no JS tests).
 5. **The cheat sheet:** the MIDI entries and a diagram; a user-guide topic.
 
-## To find out in PR 4
+## Found out in PR 4
 
-- Whether a colocated hook can import the shared audio module
-  (`assets/js/score_editor/audio.js`) to sound the keys, or whether the
-  keys should be sounded by asking the score editor's hook.
+- A colocated hook can import the shared audio module (the score canvas's
+  hook already does: `import {sharedAudio} from "@/js/score_editor/audio"`),
+  so the MIDI menu's hook sounds the keys itself, with `preview/2`. A key
+  sounds for a fixed 0.8 s, not for as long as it's held: `preview` takes
+  a length up front.
 
 ## Status
 
@@ -85,10 +87,17 @@ breaks it into small PRs.
   milliseconds at a tempo, rounded from a whole note to a 16th), `picked/1`.
   `Placing.place_pitches/6` places given pitches with `place/5`'s rules,
   which now share a `prepare` step.
-- **PR 3, entry on the server (in review):** the `{:keys, keys}` intent
+- **PR 3, entry on the server (done, #96):** the `{:keys, keys}` intent
   (`EditorSupport.KeysPlayed`, with `parse/1` for the browser's
   `play_keys` params) is handled by `EditorLive`: one `KeyEntry` edit at
   the cursor (else the start), the cursor following; ignored in Play mode.
   The length rule is `PaletteState.midi_length`, the user's preference to
   start with, which PR 4's menu changes for the session
   (`KeyEntry.entry_length/3`).
+- **PR 4, Web MIDI in the browser (in review):** `webmidi` 3.3.1;
+  `Editor.MidiMenu` beside the Sheet button, hidden without Web MIDI: the
+  switch and the keyboard picker (both remembered in the browser), a
+  connection light, and the length rule for the session (disabled in Play
+  mode). Its hook sounds each key, gathers chords in 50 ms, and sends
+  `play_keys` in Edit mode (after the window, or on release with
+  `held_ms`); the component parses them into the `{:keys, _}` intent.
