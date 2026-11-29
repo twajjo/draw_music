@@ -34,7 +34,7 @@ defmodule DrawMusicWeb.EditorSupport.VersionLookup do
   @spec open(:new | :show, DrawMusic.Accounts.Scope.t(), map()) ::
           {Composition.t(), Version.t(), String.t()}
   def open(:new, _scope, _params) do
-    composition = %Composition{name: Saving.untitled(), keys: []}
+    composition = Saving.blank_composition()
     key = %Key{sf: 0, mode: :major, composition: composition}
     {composition, %Version{key: key, score: Score.new(@draft_measures)}, composition.name}
   end
