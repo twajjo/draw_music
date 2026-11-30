@@ -31,6 +31,7 @@ defmodule DrawMusicWeb.EditorDraftTest do
       view = open(conn, ~p"/")
       view |> element("#edit-details") |> render_click()
       view |> form("#details-form", composition: %{name: "Nocturne"}) |> render_submit()
+      settled(view)
 
       reloaded = open(conn, ~p"/")
       assert has_element?(reloaded, "#composition-name", "Nocturne")
@@ -143,6 +144,7 @@ defmodule DrawMusicWeb.EditorDraftTest do
   defp add_note(view) do
     view |> element("#palette-quarter") |> render_click()
     place(view, 0, 0, "C4")
+    settled(view)
   end
 
   defp apply_meter(view, time_num) do
@@ -165,17 +167,24 @@ defmodule DrawMusicWeb.EditorDraftTest do
     |> render_change()
 
     view |> form("#settings-form", settings: settings) |> render_submit()
+    settled(view)
   end
 
-  # The draft is written just after a render: wait for the page's process
-  # to finish with it before reading the store.
   defp kept(view, key) do
-    _ = :sys.get_state(view.pid)
+    settled(view)
     Drafts.fetch(key)
   end
 
   defp open(conn, path) do
     {:ok, view, _html} = live(conn, path)
     placing_mode(view, :overlay)
+  end
+
+  # The draft is written just after a render, which can be after the test
+  # has its reply: wait for the page's process to finish with it before
+  # reading the store or opening the page again.
+  defp settled(view) do
+    _ = :sys.get_state(view.pid)
+    view
   end
 end
