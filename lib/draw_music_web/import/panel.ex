@@ -60,7 +60,7 @@ defmodule DrawMusicWeb.Import.Panel do
 
   # Unsaved changes were asked about before the dialog opened.
   defp info({ImportDialog, {:imported, version}}, socket) do
-    to = LibraryComponents.version_path(version.key.composition_id, version.key, version.number)
+    to = LibraryComponents.version_path(version.key.composition_id, version.key, version)
     {:halt, push_navigate(socket, to: to)}
   end
 

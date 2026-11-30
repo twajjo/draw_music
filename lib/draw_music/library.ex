@@ -49,7 +49,7 @@ defmodule DrawMusic.Library do
              |> Composition.changeset(composition_attrs, scope)
              |> Repo.insert(),
            {:ok, key} <- get_or_create_key(composition, key_attrs) do
-        insert_version(key, 1, version_attrs)
+        insert_version(key, version_attrs)
       end
     end)
   end
@@ -115,7 +115,7 @@ defmodule DrawMusic.Library do
   def get_composition!(%Scope{} = scope, id) do
     Composition
     |> where(user_id: ^scope.user.id, id: ^id)
-    |> preload(keys: [versions: ^version_summaries()])
+    |> preload(^[keys: [versions: {version_summaries(), :arrangement}]])
     |> Repo.one!()
   end
 
@@ -154,17 +154,33 @@ defmodule DrawMusic.Library do
 
   @doc """
   Gets version `number` of one of the user's compositions in the key
-  `{sf, mode}`, with `key` and `key.composition` loaded. Raises
-  `Ecto.NoResultsError` if not found.
+  `{sf, mode}` and the arrangement with `slug` (nil: the short address),
+  with `key`, `key.composition` and `arrangement` loaded. A short address
+  from before arrangements had their own numbers still finds a version in
+  another arrangement when its number is the only one like it in the key.
+  Raises `Ecto.NoResultsError` if not found.
   """
-  @spec get_version_by_number!(Scope.t(), Ecto.UUID.t(), {-7..7, :major | :minor}, pos_integer()) ::
-          Version.t()
-  def get_version_by_number!(%Scope{} = scope, composition_id, {sf, mode}, number) do
-    scope
-    |> owned_versions()
-    |> where([v, k, c], c.id == ^composition_id and k.sf == ^sf and k.mode == ^mode)
-    |> where([v], v.number == ^number)
-    |> Repo.one!()
+  @spec get_version_by_number!(
+          Scope.t(),
+          Ecto.UUID.t(),
+          {-7..7, :major | :minor},
+          String.t() | nil,
+          pos_integer()
+        ) :: Version.t()
+  def get_version_by_number!(%Scope{} = scope, composition_id, {sf, mode}, slug, number) do
+    in_key =
+      scope
+      |> owned_versions()
+      |> where([v, k, c, _a], c.id == ^composition_id and k.sf == ^sf and k.mode == ^mode)
+      |> where([v], v.number == ^number)
+
+    case slug do
+      nil ->
+        in_key |> Repo.all() |> short_address_match!()
+
+      slug ->
+        Repo.one!(where(in_key, [_v, _k, _c, a], a.slug == ^slug))
+    end
   end
 
   @doc """
@@ -218,7 +234,7 @@ defmodule DrawMusic.Library do
     Composition
     |> where(user_id: ^scope.user.id)
     |> order_by(asc: :name)
-    |> preload(keys: [versions: ^version_summaries()])
+    |> preload(^[keys: [versions: {version_summaries(), :arrangement}]])
     |> Repo.all()
   end
 
@@ -245,13 +261,13 @@ defmodule DrawMusic.Library do
       locked = lock_composition!(composition.id)
 
       with {:ok, key} <- get_or_create_key(locked, key_attrs) do
-        insert_version(key, next_number(key.id), version_attrs)
+        insert_version(key, version_attrs)
       end
     end)
   end
 
   @doc """
-  Save as new version: stores `attrs` under the key's next version number.
+  Save as new version: stores `attrs` under the next number in its arrangement.
   """
   @spec save_new_version(Scope.t(), Key.t(), map()) ::
           {:ok, Version.t()} | {:error, Ecto.Changeset.t()}
@@ -264,7 +280,7 @@ defmodule DrawMusic.Library do
 
     Repo.transact(fn ->
       lock_composition!(composition.id)
-      insert_version(key, next_number(key.id), attrs)
+      insert_version(key, attrs)
     end)
   end
 
@@ -282,11 +298,11 @@ defmodule DrawMusic.Library do
 
     changeset = Version.changeset(version, attrs)
 
-    # A new instrument puts the version in that instrument's arrangement.
-    with {:ok, arrangement} <- arrangement_for(version.key_id, get_field(changeset, :instrument)) do
-      changeset
-      |> put_change(:arrangement_id, arrangement.id)
-      |> Repo.update()
+    # A new instrument puts the version in that instrument's arrangement,
+    # under its next number.
+    with {:ok, arrangement} <- arrangement_for(version.key_id, get_field(changeset, :instrument)),
+         {:ok, saved} <- changeset |> move_to(version, arrangement) |> Repo.update() do
+      {:ok, %{saved | arrangement: arrangement}}
     end
   end
 
@@ -304,7 +320,7 @@ defmodule DrawMusic.Library do
   end
 
   # The key's arrangement of one grand-staff part on `instrument`, found or
-  # made.
+  # made (with a slug no other arrangement of the key has).
   defp arrangement_for(key_id, instrument) do
     parts = [Part.grand(instrument)]
 
@@ -313,7 +329,7 @@ defmodule DrawMusic.Library do
         {:ok, arrangement}
 
       nil ->
-        %Arrangement{key_id: key_id}
+        %Arrangement{key_id: key_id, slug: free_slug(key_id, Arrangement.slug_for(parts))}
         |> Arrangement.changeset(%{parts: Enum.map(parts, &Map.from_struct/1)})
         |> Repo.insert()
     end
@@ -328,6 +344,25 @@ defmodule DrawMusic.Library do
       nil -> {:error, :not_found}
       composition -> {:ok, composition}
     end
+  end
+
+  # `slug`, or with -2, -3, … when another arrangement of the key has it.
+  defp free_slug(_key_id, nil), do: nil
+
+  defp free_slug(key_id, slug) do
+    taken =
+      Arrangement
+      |> where(key_id: ^key_id)
+      |> select([a], a.slug)
+      |> Repo.all()
+      |> MapSet.new()
+
+    Stream.iterate(1, &(&1 + 1))
+    |> Stream.map(fn
+      1 -> slug
+      n -> "#{slug}-#{n}"
+    end)
+    |> Enum.find(&(&1 not in taken))
   end
 
   # Callers hold the composition lock (or just inserted the composition).
@@ -349,13 +384,20 @@ defmodule DrawMusic.Library do
   end
 
   # A version goes into its key's arrangement for its instrument (one
-  # grand-staff part), made if the key has none yet.
-  defp insert_version(%Key{} = key, number, attrs) do
-    changeset = Version.changeset(%Version{key_id: key.id, number: number}, attrs)
+  # grand-staff part), made if the key has none yet, as its next number.
+  defp insert_version(%Key{} = key, attrs) do
+    instrument = get_field(Version.changeset(%Version{}, attrs), :instrument)
 
-    with {:ok, arrangement} <- arrangement_for(key.id, get_field(changeset, :instrument)),
-         {:ok, version} <- Repo.insert(put_change(changeset, :arrangement_id, arrangement.id)) do
-      {:ok, %{version | key: key}}
+    with {:ok, arrangement} <- arrangement_for(key.id, instrument),
+         {:ok, version} <-
+           %Version{
+             key_id: key.id,
+             arrangement_id: arrangement.id,
+             number: next_number(arrangement.id)
+           }
+           |> Version.changeset(attrs)
+           |> Repo.insert() do
+      {:ok, %{version | key: key, arrangement: arrangement}}
     end
   end
 
@@ -372,9 +414,19 @@ defmodule DrawMusic.Library do
     |> Repo.one!()
   end
 
-  defp next_number(key_id) do
+  # The changeset moving `version` to `arrangement` (its next number), or
+  # left as it is when the version is already there.
+  defp move_to(changeset, %Version{arrangement_id: id}, %Arrangement{id: id}), do: changeset
+
+  defp move_to(changeset, _version, %Arrangement{} = arrangement) do
+    changeset
+    |> put_change(:arrangement_id, arrangement.id)
+    |> put_change(:number, next_number(arrangement.id))
+  end
+
+  defp next_number(arrangement_id) do
     Version
-    |> where(key_id: ^key_id)
+    |> where(arrangement_id: ^arrangement_id)
     |> select([v], coalesce(max(v.number), 0))
     |> Repo.one()
     |> Kernel.+(1)
@@ -384,8 +436,9 @@ defmodule DrawMusic.Library do
     Version
     |> join(:inner, [v], k in assoc(v, :key))
     |> join(:inner, [_v, k], c in assoc(k, :composition))
+    |> join(:inner, [v], a in assoc(v, :arrangement))
     |> where([_v, _k, c], c.user_id == ^scope.user.id)
-    |> preload([_v, k, c], key: {k, composition: c})
+    |> preload([_v, k, c, a], key: {k, composition: c}, arrangement: a)
   end
 
   defp owner?(%Scope{user: user}, %Composition{user_id: user_id}), do: user.id == user_id
@@ -395,7 +448,18 @@ defmodule DrawMusic.Library do
 
     with {:ok, key} <- get_or_create_key(locked, import.key) do
       Repo.delete_all(where(Version, key_id: ^key.id))
-      insert_version(key, 1, import.version)
+      insert_version(key, import.version)
+    end
+  end
+
+  # What a short address (no slug) names among the key's versions with its
+  # number: the grand piano arrangement's, or else the only one there is.
+  # Two or more in other arrangements name none of them.
+  defp short_address_match!(versions) do
+    case Enum.split_with(versions, &is_nil(&1.arrangement.slug)) do
+      {[version], _others} -> version
+      {[], [version]} -> version
+      _none_or_ambiguous -> raise Ecto.NoResultsError, queryable: Version
     end
   end
 
@@ -413,6 +477,7 @@ defmodule DrawMusic.Library do
           :id,
           :number,
           :key_id,
+          :arrangement_id,
           :label,
           :time_num,
           :time_den,

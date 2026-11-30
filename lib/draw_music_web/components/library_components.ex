@@ -9,7 +9,7 @@ defmodule DrawMusicWeb.LibraryComponents do
 
   import DrawMusicWeb.CoreComponents, only: [icon: 1, input: 1]
 
-  alias DrawMusic.Library.Key
+  alias DrawMusic.Library.{Arrangement, Key, Version}
   alias DrawMusic.Music.{Context, TempoMarking}
   alias DrawMusic.Samples
   alias DrawMusicWeb.Dropdown
@@ -65,7 +65,7 @@ defmodule DrawMusicWeb.LibraryComponents do
           <li class="join">
             <.link
               id={"version-#{version.id}"}
-              navigate={version_path(@composition.id, key, version.number)}
+              navigate={version_path(@composition.id, key, version)}
               class="btn btn-sm join-item gap-1.5"
               title={"Edit #{Key.name(key)}, version #{version.number}"}
             >
@@ -324,9 +324,25 @@ defmodule DrawMusicWeb.LibraryComponents do
     """
   end
 
-  @doc "Path of a version's score view."
-  @spec version_path(Ecto.UUID.t(), Key.t(), pos_integer()) :: String.t()
-  def version_path(composition_id, %Key{} = key, number) do
+  @doc """
+  Path of a version's score view: `/compositions/:id/:key/v/:number`, with
+  the arrangement's slug before `/v` when it has one (given the version,
+  with its arrangement loaded). A bare number is the short address.
+  """
+  @spec version_path(Ecto.UUID.t(), Key.t(), Version.t() | pos_integer()) :: String.t()
+  def version_path(composition_id, %Key{} = key, %Version{
+        arrangement: %Arrangement{slug: slug},
+        number: number
+      })
+      when is_binary(slug) do
+    ~p"/compositions/#{composition_id}/#{Key.slug(key)}/#{slug}/v/#{number}"
+  end
+
+  def version_path(composition_id, %Key{} = key, %Version{number: number}) do
+    version_path(composition_id, key, number)
+  end
+
+  def version_path(composition_id, %Key{} = key, number) when is_integer(number) do
     ~p"/compositions/#{composition_id}/#{Key.slug(key)}/v/#{number}"
   end
 
@@ -348,7 +364,7 @@ defmodule DrawMusicWeb.LibraryComponents do
           <.link
             :for={version <- key.versions}
             id={"#{@id}-#{version.id}"}
-            navigate={version_path(@composition.id, key, version.number)}
+            navigate={version_path(@composition.id, key, version)}
             aria-current={if(version.id == @version.id, do: "page")}
             class={[
               "block rounded px-2 py-1 text-sm transition-colors hover:bg-base-200",

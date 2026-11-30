@@ -7,8 +7,11 @@ defmodule DrawMusic.Library.Arrangement do
   instruments under other names are the same arrangement.
 
   Composition → Key → Arrangement → Version (see
-  `plans/parts-arrangements.md`). Versions are still numbered within their
-  key; numbering per arrangement follows.
+  `plans/parts-arrangements.md`). Versions are numbered within their
+  arrangement. Its `slug`, made from its parts' names when it is made
+  (`slug_for/1`) and never changed, names it in addresses
+  (`/c-major/flute-piano/v/1`); the one-part grand piano arrangement has
+  none, keeping the short address (`/c-major/v/1`).
   """
 
   use Ecto.Schema
@@ -17,10 +20,14 @@ defmodule DrawMusic.Library.Arrangement do
   alias DrawMusic.Library.{Key, Version}
   alias DrawMusic.Music.Part
 
+  # A grand piano on its own: the arrangement most versions have.
+  @short_address_signature "0:grand"
+
   @primary_key {:id, :binary_id, autogenerate: true}
   @foreign_key_type :binary_id
   schema "composition_arrangements" do
     field :signature, :string
+    field :slug, :string
     embeds_many :parts, Part, on_replace: :delete
 
     belongs_to :key, Key
@@ -32,6 +39,7 @@ defmodule DrawMusic.Library.Arrangement do
   @type t() :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
           signature: String.t() | nil,
+          slug: String.t() | nil,
           parts: [Part.t()],
           key_id: Ecto.UUID.t() | nil,
           key: Key.t() | Ecto.Association.NotLoaded.t(),
@@ -55,8 +63,28 @@ defmodule DrawMusic.Library.Arrangement do
     )
   end
 
+  @doc """
+  The slug for an arrangement of `parts`: their names, lowercased and
+  joined with hyphens; nil for the one-part grand piano arrangement, which
+  keeps the short address.
+  """
+  @spec slug_for([Part.t()]) :: String.t() | nil
+  def slug_for(parts) do
+    case Part.signature(parts) do
+      @short_address_signature -> nil
+      _other -> parts |> Enum.map_join("-", & &1.name) |> slugify()
+    end
+  end
+
   defp put_signature(changeset) do
     parts = get_field(changeset, :parts)
     if parts == [], do: changeset, else: put_change(changeset, :signature, Part.signature(parts))
+  end
+
+  defp slugify(text) do
+    text
+    |> String.downcase()
+    |> String.replace(~r/[^a-z0-9]+/u, "-")
+    |> String.trim("-")
   end
 end

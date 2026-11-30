@@ -2,7 +2,8 @@ defmodule DrawMusic.Library.Version do
   @moduledoc """
   One numbered rendition of a composition in a given key: its starting time
   signature, tempo, pickup, playback instrument and the score itself.
-  Numbers start at 1 and are unique within a key.
+  Numbers start at 1 and are unique within an arrangement (what the key is
+  scored for, `DrawMusic.Library.Arrangement`).
 
   The time signature and tempo here are the *starting* values; changes partway
   through a piece live in the score.
