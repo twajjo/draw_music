@@ -153,11 +153,12 @@ Each PR keeps a one-part grand score working exactly as today.
   import as a new version) pass one grand part on the version's
   instrument until parts can be edited. `delete_version/2` cascades
   version → arrangement → key, refusing the composition's last version.
-- **PR 2b-ii, the list and picker grouped by arrangement (in review):**
+- **PR 2b-ii, the list and picker grouped by arrangement:**
   the versions already come with their arrangement, so `Key.by_arrangement/1`
   groups them (arrangements in the order they were made) and
   `Arrangement.name/1` names one from its parts ("Flute and Piano"); the
   composition row, its delete question and the version picker name an
   arrangement only in a key that has several. Milestone A is then done.
-  `library_components.ex` is at 498 lines: the version picker should move
-  to its own module (a refactor PR) before it grows again.
+- **PR 2b-ii (done, #112).** Refactor next: the version picker moves to
+  `DrawMusicWeb.VersionPicker` (`library_components.ex` was at 498 lines).
+- **PR 3 (next):** milestone B starts.
