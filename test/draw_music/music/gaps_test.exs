@@ -56,7 +56,7 @@ defmodule DrawMusic.Music.GapsTest do
       rests: []
     }
 
-    for rest <- Gaps.rests(measure, Context.measure_ticks(ctx), ctx), rest.staff == :treble do
+    for rest <- Gaps.rests(measure, Context.measure_ticks(ctx), ctx, [{nil, :treble}]) do
       {rest.offset, rest.value, rest.dots}
     end
     |> Enum.sort()

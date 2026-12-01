@@ -20,8 +20,10 @@ defmodule DrawMusic.Music.Fillers do
   """
   @spec bar_silences(Score.t()) :: [[Ecto.UUID.t()]]
   def bar_silences(%Score{} = score) do
-    for measure <- score.measures, staff <- [:treble, :bass], silent_bar?(measure, staff) do
-      for rest <- Enum.sort_by(measure.rests, & &1.offset), rest.staff == staff, do: rest.id
+    for measure <- score.measures, staff <- Staves.of(score), silent_bar?(measure, staff) do
+      for rest <- Enum.sort_by(measure.rests, & &1.offset),
+          Staves.of_event(rest) == staff,
+          do: rest.id
     end
   end
 
@@ -57,8 +59,7 @@ defmodule DrawMusic.Music.Fillers do
   """
   @spec refill(Score.t(), Context.t(), %{key() => Ecto.UUID.t()}) :: Score.t()
   def refill(%Score{measures: measures} = score, ctx, old_ids) do
-    # Until gaps are found per part (PR 4b), fillers go in the first part.
-    part_id = Staves.first_part_id(score)
+    staves = Staves.of(score)
 
     filled =
       measures
@@ -68,8 +69,7 @@ defmodule DrawMusic.Music.Fillers do
 
         fillers =
           %{measure | rests: kept}
-          |> Gaps.rests(capacity, ctx)
-          |> Enum.map(&%{&1 | part_id: part_id})
+          |> Gaps.rests(capacity, ctx, staves)
           |> Enum.map(fn rest ->
             %{rest | id: Map.get_lazy(old_ids, key(measure, rest), &Ecto.UUID.generate/0)}
           end)
@@ -86,12 +86,12 @@ defmodule DrawMusic.Music.Fillers do
   whole and a quarter in 5/4), it is drawn as one whole-bar rest. A rest
   the user placed keeps the bar from being silent: it is drawn as written.
   """
-  @spec silent_bar?(Measure.t(), Note.staff()) :: boolean()
+  @spec silent_bar?(Measure.t(), Staves.t()) :: boolean()
   def silent_bar?(%Measure{} = measure, staff) do
-    rests = Enum.filter(measure.rests, &(&1.staff == staff))
+    rests = Enum.filter(measure.rests, &(Staves.of_event(&1) == staff))
 
     rests != [] and Enum.all?(rests, & &1.filler) and
-      not Enum.any?(measure.notes, &(&1.staff == staff)) and
+      not Enum.any?(measure.notes, &(Staves.of_event(&1) == staff)) and
       match?([_one], Enum.uniq_by(rests, & &1.voice))
   end
 

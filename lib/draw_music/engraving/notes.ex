@@ -87,20 +87,21 @@ defmodule DrawMusic.Engraving.Notes do
           {[Item.t()], %{Ecto.UUID.t() => Anchor.t()}}
   def items(%Measure{} = measure, index, %MeasureGeometry{} = geom, %Context{} = ctx, tied_in) do
     voice_counts = Measure.voice_counts(measure)
-    chords = Enum.group_by(measure.notes, &{&1.staff, &1.voice, &1.offset})
+    # A chord: one voice of one part's staff, at one offset.
+    chords = Enum.group_by(measure.notes, &{&1.part_id, &1.staff, &1.voice, &1.offset})
     groups = Beaming.groups(measure, ctx, index)
 
     group_of =
       for g <- groups, offset <- g.offsets, into: %{} do
-        {{g.staff, g.voice, offset}, g}
+        {{g.part_id, g.staff, g.voice, offset}, g}
       end
 
     accidentals = Accidentals.displayed(measure, ctx.sf, tied_in)
 
     laid =
-      Map.new(chords, fn {{staff, voice, _offset} = key, notes} ->
+      Map.new(chords, fn {{part_id, staff, voice, _offset} = key, notes} ->
         steps = stem_steps(notes, group_of[key], chords)
-        dir = Stems.direction(staff, steps, voice, voice_counts[staff])
+        dir = Stems.direction(staff, steps, voice, voice_counts[{part_id, staff}])
         {key, chord(notes, key, dir, geom, accidentals)}
       end)
 
@@ -147,8 +148,8 @@ defmodule DrawMusic.Engraving.Notes do
   # The beam runs between the ideal stem tips of the first and last chords,
   # its slope clamped, then moves away from the notes until every stem is
   # long enough.
-  defp beam(%BeamGroup{staff: staff, voice: voice, offsets: offsets}, laid) do
-    chords = Enum.map(offsets, &Map.fetch!(laid, {staff, voice, &1}))
+  defp beam(%BeamGroup{part_id: part_id, staff: staff, voice: voice, offsets: offsets}, laid) do
+    chords = Enum.map(offsets, &Map.fetch!(laid, {part_id, staff, voice, &1}))
     dir = hd(chords).dir
     sign = away(dir)
     attachments = Enum.map(chords, &stem_attachment/1)
@@ -208,7 +209,7 @@ defmodule DrawMusic.Engraving.Notes do
     }
   end
 
-  defp chord([first | _] = notes, {staff, _voice, offset}, dir, geom, accidentals) do
+  defp chord([first | _] = notes, {_part_id, staff, _voice, offset}, dir, geom, accidentals) do
     glyph = notehead(first.value)
     width = Smufl.width(glyph)
     x = MeasureGeometry.x_at(geom, offset)
@@ -381,7 +382,7 @@ defmodule DrawMusic.Engraving.Notes do
   defp stem_steps(notes, nil, _chords), do: Enum.map(notes, & &1.step)
 
   defp stem_steps(_notes, group, chords) do
-    for o <- group.offsets, n <- chords[{group.staff, group.voice, o}], do: n.step
+    for o <- group.offsets, n <- chords[{group.part_id, group.staff, group.voice, o}], do: n.step
   end
 
   # A lone chord's stub points back from the last stem, forward otherwise.

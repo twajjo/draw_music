@@ -1,7 +1,8 @@
 defmodule DrawMusic.Music.Gaps do
   @moduledoc """
-  The rests that fill a measure's gaps: in voice 1 of each staff, and in any
-  other voice that has notes in the measure. They are `filler` rests with no
+  The rests that fill a measure's gaps: in voice 1 of each of the score's
+  staves (`DrawMusic.Music.Staves`), and in any other voice that has notes
+  in the measure. Each rest is in its staff's part. They are `filler` rests with no
   ids; callers that store them give them ids. The engraver draws any gap
   left unfilled (a score not yet opened for editing) as implied rests.
 
@@ -22,7 +23,7 @@ defmodule DrawMusic.Music.Gaps do
       (`DrawMusic.Music.Fillers.silent_bar?/2`).
   """
 
-  alias DrawMusic.Music.{Context, Duration, Measure, Rest}
+  alias DrawMusic.Music.{Context, Duration, Measure, Rest, Staves}
 
   @doc """
   Whether a rest `ticks` long may start `offset` ticks into a bar of
@@ -47,11 +48,14 @@ defmodule DrawMusic.Music.Gaps do
     end
   end
 
-  @doc "The filler rests for `measure`'s gaps, `capacity` long, in `ctx`'s meter."
-  @spec rests(Measure.t(), pos_integer(), Context.t()) :: [Rest.t()]
-  def rests(%Measure{} = measure, capacity, %Context{} = ctx) do
+  @doc """
+  The filler rests for `measure`'s gaps, `capacity` long, in `ctx`'s
+  meter, on `staves` (the score's, `DrawMusic.Music.Staves.of/1`).
+  """
+  @spec rests(Measure.t(), pos_integer(), Context.t(), [Staves.t()]) :: [Rest.t()]
+  def rests(%Measure{} = measure, capacity, %Context{} = ctx, staves) do
     beat = if Context.compound?(ctx), do: 3 * Context.beat_ticks(ctx)
-    Enum.flat_map(voices_in(measure), &voice_rests(measure, &1, capacity, beat))
+    Enum.flat_map(voices_in(measure, staves), &voice_rests(measure, &1, capacity, beat))
   end
 
   defp add_gap(gaps, from, to) when to > from, do: [{from, to - from} | gaps]
@@ -89,8 +93,16 @@ defmodule DrawMusic.Music.Gaps do
     end
   end
 
-  defp filler({staff, voice}, offset, value, dots) do
-    %Rest{staff: staff, voice: voice, offset: offset, value: value, dots: dots, filler: true}
+  defp filler({part_id, staff, voice}, offset, value, dots) do
+    %Rest{
+      part_id: part_id,
+      staff: staff,
+      voice: voice,
+      offset: offset,
+      value: value,
+      dots: dots,
+      filler: true
+    }
   end
 
   defp fits_at?(value, from_origin, room) do
@@ -110,9 +122,11 @@ defmodule DrawMusic.Music.Gaps do
     written(offset, offset + len, place, beat)
   end
 
-  defp voice_rests(measure, {staff, voice} = place, capacity, beat) do
+  # `place`: one voice of one staff, `{part_id, staff, voice}`.
+  defp voice_rests(measure, place, capacity, beat) do
     occupied =
-      for event <- measure.notes ++ measure.rests, event.staff == staff, event.voice == voice do
+      for event <- measure.notes ++ measure.rests,
+          {event.part_id, event.staff, event.voice} == place do
         {event.offset, event.offset + Duration.ticks(event.value, event.dots)}
       end
       |> Enum.sort()
@@ -127,8 +141,10 @@ defmodule DrawMusic.Music.Gaps do
     |> Enum.flat_map(&rests_for_gap(&1, place, capacity, beat))
   end
 
-  defp voices_in(measure) do
-    Enum.uniq([{:treble, 1}, {:bass, 1} | Enum.map(measure.notes, &{&1.staff, &1.voice})])
+  # Voice 1 of every staff, then every other voice with notes.
+  defp voices_in(measure, staves) do
+    firsts = for {part_id, staff} <- staves, do: {part_id, staff, 1}
+    Enum.uniq(firsts ++ Enum.map(measure.notes, &{&1.part_id, &1.staff, &1.voice}))
   end
 
   # The rests for the time from `at` to `stop`: by beats in a compound
