@@ -12,7 +12,7 @@ defmodule DrawMusic.Engraving.Rests do
   odd voices' rests move up and even voices' rests move down.
   """
 
-  alias DrawMusic.Engraving.{Glyph, Item, MeasureGeometry, Smufl, Staff}
+  alias DrawMusic.Engraving.{Glyph, Item, MeasureGeometry, Smufl, Staff, StaffStack}
   alias DrawMusic.Music.{Context, Duration, Fillers, Gaps, Measure, Staves}
 
   @half_space 0.5
@@ -58,8 +58,8 @@ defmodule DrawMusic.Engraving.Rests do
   def bar_rest_width, do: Smufl.width(:restWhole)
 
   @doc """
-  Items for the rests of `measure` laid out in `geom` (whose `staves` are
-  the score's): stored rests (one whole-bar rest for a silent bar), then a
+  Items for the rests of `measure` laid out in `geom` (whose `stack` has
+  the score's staves): stored rests (one whole-bar rest for a silent bar), then a
   whole-bar rest on each empty staff, then rests in the gaps of each voice
   on a staff with notes.
   """
@@ -75,12 +75,12 @@ defmodule DrawMusic.Engraving.Rests do
       end)
 
     empty_staves =
-      for {_part_id, kind} = staff <- geom.staves, not Map.has_key?(voice_counts, staff) do
-        bar_rest(kind, geom, nil)
+      for place <- geom.stack, not Map.has_key?(voice_counts, place.staff) do
+        bar_rest(place, geom, nil)
       end
 
     gaps =
-      for rest <- Gaps.rests(measure, geom.capacity, ctx, geom.staves),
+      for rest <- Gaps.rests(measure, geom.capacity, ctx, StaffStack.staves(geom.stack)),
           Map.has_key?(voice_counts, Staves.of_event(rest)),
           item <- rest(rest, geom, voice_counts[Staves.of_event(rest)]),
           do: item
@@ -88,11 +88,11 @@ defmodule DrawMusic.Engraving.Rests do
     stored ++ empty_staves ++ gaps
   end
 
-  # Centred in the bar; the editor's hit-testing mirrors this
-  # (`barRestX` in assets/js/score_editor/geometry.js).
-  defp bar_rest(staff, geom, id) do
+  # Centred in the bar, on the staff at `place`; the editor's hit-testing
+  # mirrors this (`barRestX` in assets/js/score_editor/geometry.js).
+  defp bar_rest(place, geom, id) do
     x = geom.x + (geom.width - bar_rest_width()) / 2
-    glyph(:restWhole, x, rest_y(:whole, staff), id)
+    glyph(:restWhole, x, rest_y(:whole, place), id)
   end
 
   defp bar_rest?(rest, capacity, voices) do
@@ -104,35 +104,36 @@ defmodule DrawMusic.Engraving.Rests do
   end
 
   defp placed_rest(rest, geom, shift) do
+    place = StaffStack.place(geom.stack, Staves.of_event(rest))
     glyph = Map.fetch!(@rest_glyphs, rest.value)
     x = MeasureGeometry.x_at(geom, rest.offset)
     right = x + Smufl.width(glyph)
-    dot_y = Staff.middle(rest.staff) - @half_space + shift
+    dot_y = Staff.middle(place) - @half_space + shift
 
     dots =
       for i <- 0..(rest.dots - 1)//1 do
         %Glyph{role: :dot, glyph: :augmentationDot, x: right + @dot_gap + i * @dot_step, y: dot_y}
       end
 
-    [glyph(glyph, x, rest_y(rest.value, rest.staff) + shift, rest.id) | dots]
+    [glyph(glyph, x, rest_y(rest.value, place) + shift, rest.id) | dots]
   end
 
   defp rest(rest, %MeasureGeometry{capacity: capacity} = geom, voices) do
     if bar_rest?(rest, capacity, voices),
-      do: [bar_rest(rest.staff, geom, rest.id)],
+      do: [bar_rest(StaffStack.place(geom.stack, Staves.of_event(rest)), geom, rest.id)],
       else: placed_rest(rest, geom, voice_shift(rest.voice, voices))
   end
 
-  defp rest_y(:whole, staff), do: Staff.top(staff) + @whole_rest_line
-  defp rest_y(_value, staff), do: Staff.middle(staff)
+  defp rest_y(:whole, place), do: Staff.top(place) + @whole_rest_line
+  defp rest_y(_value, place), do: Staff.middle(place)
 
   # A silent bar's rests are drawn as one whole-bar rest with the first
   # one's id; other stored rests one by one.
-  defp staff_rests(measure, {_part_id, kind} = staff, rests, geom, voices) do
+  defp staff_rests(measure, staff, rests, geom, voices) do
     case Fillers.silent_bar?(measure, staff) do
       true ->
         first = Enum.min_by(rests, & &1.offset)
-        [bar_rest(kind, geom, first.id)]
+        [bar_rest(StaffStack.place(geom.stack, staff), geom, first.id)]
 
       false ->
         Enum.flat_map(rests, &rest(&1, geom, voices))

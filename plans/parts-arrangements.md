@@ -232,18 +232,24 @@ Each PR keeps a one-part grand score working exactly as today.
   part's treble and bass stay 8 apart), so the eye groups each part's
   staves.
 - **PR 6 is split:**
-- **PR 6-pre, refactor (in review):** `Engraving.Layout` (541 lines) splits,
+- **PR 6-pre, refactor (done, #120):** `Engraving.Layout` (541 lines) splits,
   moves only: the system header (clef, key and time signatures) to
   `Engraving.Header`; staff lines, barlines and the brace to
   `Engraving.SystemFrame`.
-- **PR 6a, staves stacked:** `Engraving.StaffStack` gives each of the
+- **PR 6a, staves stacked (in review):** `Engraving.StaffStack` gives each of the
   score's staves (`Staves.of/1`) its top y, top to bottom (8 spaces within
   a part, 10 between parts); `Staff`'s functions take a staff's place
   (kind and top) instead of the fixed grand staff; notes, rests, ledger
   lines, header and staff lines draw on each staff where it sits;
   barlines run through each part's staves and break between parts; the
   system's height comes from the stack. The browser keeps the grand staff
-  until PR 9 (no multi-part score can be made before PR 10).
+  until PR 9 (no multi-part score can be made before PR 10). As built:
+  `StaffPlace` (a staff and its top) and `StaffStack` (`new/1`, `place/2`,
+  `bottom/1`, `part_spans/1`); `Staff`'s functions take a place or, for
+  the grand staff the browser still uses, a kind; `MeasureGeometry.stack`
+  (off the JSON). `Glyph.staff` stays a kind (the browser's `data-staff`),
+  so note-name reading aids on stacked staves wait for PR 9. The brace
+  still spans the whole system until PR 7.
 - **PR 6b, clefs for every layout:** treble 8vb (G clef with an 8 below),
   alto and tenor (C clef on the middle or fourth line): each kind's top
   line, clef line and key-signature positions. Percussion stays in PR 16.
