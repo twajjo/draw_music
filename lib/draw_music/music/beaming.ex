@@ -1,7 +1,7 @@
 defmodule DrawMusic.Music.Beaming do
   @moduledoc """
   Groups eighths and shorter notes under beams, separately for each voice of
-  each staff. A group runs over consecutive notes (a chord counts as one)
+  each staff of each part. A group runs over consecutive notes (a chord counts as one)
   within one felt beat: a quarter in simple meters, a dotted quarter in
   compound meters such as 6/8. Rests, longer notes, gaps and beat boundaries
   end a group. A pickup measure's beats are counted back from its end.
@@ -22,13 +22,13 @@ defmodule DrawMusic.Music.Beaming do
 
     lines =
       (measure.notes ++ measure.rests)
-      |> Enum.map(&{&1.staff, &1.voice})
+      |> Enum.map(&{&1.part_id, &1.staff, &1.voice})
       |> Enum.uniq()
       |> Enum.sort()
 
-    for {staff, voice} <- lines,
-        offsets <- line_groups(measure, staff, voice, &div(&1 + shift, span)) do
-      %BeamGroup{staff: staff, voice: voice, offsets: offsets}
+    for {part_id, staff, voice} = line <- lines,
+        offsets <- line_groups(measure, line, &div(&1 + shift, span)) do
+      %BeamGroup{part_id: part_id, staff: staff, voice: voice, offsets: offsets}
     end
   end
 
@@ -55,14 +55,15 @@ defmodule DrawMusic.Music.Beaming do
   defp extend(groups, run, note, true = _continues?), do: {groups, [note | run]}
   defp extend(groups, run, note, false), do: {close_run(groups, run), [note]}
 
-  defp line_groups(measure, staff, voice, beat_of) do
+  # One voice of one staff (`line`: its part, staff and voice).
+  defp line_groups(measure, line, beat_of) do
     notes =
-      for n <- measure.notes, n.staff == staff, n.voice == voice do
+      for n <- measure.notes, {n.part_id, n.staff, n.voice} == line do
         {n.offset, :note, n.value, n.dots}
       end
 
     rests =
-      for r <- measure.rests, r.staff == staff, r.voice == voice do
+      for r <- measure.rests, {r.part_id, r.staff, r.voice} == line do
         {r.offset, :rest, r.value, r.dots}
       end
 

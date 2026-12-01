@@ -16,6 +16,7 @@ defmodule DrawMusic.Music.Editing.Time do
     Note,
     Score,
     Spans,
+    Staves,
     Ties,
     Timeline,
     Wall
@@ -62,9 +63,11 @@ defmodule DrawMusic.Music.Editing.Time do
 
     gaps =
       gone
-      |> Enum.group_by(& &1.event.staff)
+      |> Enum.group_by(&Staves.of_event(&1.event))
       |> Map.new(fn {staff, removed} ->
-        covers = Enum.filter(kept, &(&1.event.staff == staff and not Fillers.filler?(&1)))
+        covers =
+          Enum.filter(kept, &(Staves.of_event(&1.event) == staff and not Fillers.filler?(&1)))
+
         {staff, Spans.emptied(removed, covers)}
       end)
 
@@ -75,7 +78,8 @@ defmodule DrawMusic.Music.Editing.Time do
 
         entry ->
           closed =
-            for {from, to} <- Map.get(gaps, entry.event.staff, []), to <= entry.start do
+            for {from, to} <- Map.get(gaps, Staves.of_event(entry.event), []),
+                to <= entry.start do
               to - from
             end
 

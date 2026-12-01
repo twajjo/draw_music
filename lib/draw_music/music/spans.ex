@@ -5,7 +5,7 @@ defmodule DrawMusic.Music.Spans do
   `start` and `ticks`. Pure arithmetic for `DrawMusic.Music.Editing`.
   """
 
-  alias DrawMusic.Music.Entry
+  alias DrawMusic.Music.{Entry, Staves}
 
   @type span :: {non_neg_integer(), non_neg_integer()}
 
@@ -77,7 +77,7 @@ defmodule DrawMusic.Music.Spans do
   @doc "Whether two entries on one staff and voice sound at the same time."
   @spec overlapping_in_voice?(Entry.t(), Entry.t()) :: boolean()
   def overlapping_in_voice?(a, b) do
-    a.event.staff == b.event.staff and a.event.voice == b.event.voice and
+    Staves.of_event(a.event) == Staves.of_event(b.event) and a.event.voice == b.event.voice and
       a.start < Entry.end_tick(b) and b.start < Entry.end_tick(a)
   end
 

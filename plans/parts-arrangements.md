@@ -190,17 +190,22 @@ Each PR keeps a one-part grand score working exactly as today.
   write), so no code ever sees a nil part. A staff is `{part_id, staff}`,
   and `staff` widens to every staff kind (`:treble`, `:bass`,
   `:treble_8vb`, `:alto`, `:tenor`, `:percussion`). PR 4 is split:
-- **PR 4a, every event has a part (in review):** the `part_id` fields and the
-  fill; `Placement` carries the part, so `Note.from/2` and `Rest.from/2`
-  set it; the editor places on the first part (until geometry knows parts,
-  PR 9); `Gaps`' filler rests take their staff's part; a MIDI import's
-  notes get the first part. `DrawMusic.Music.Staves`: `of/1` (a score's
-  staves in score order, from `Part.staves/1`) and `of_event/1` (the
-  `{part_id, staff}` an event is on). Behaviour unchanged.
-- **PR 4b, the music per staff:** what lists the two staves or keys by
-  `event.staff` uses `Staves`: `Fillers`, `Gaps`, `Spans`, `Timeline`,
-  `Editing.Time` (`select_range`, `clear_span`, insert/delete time),
-  `Entry.chord_key`, `Ties.tieable?`, `Beaming`.
-- **PR 4c, engraving per staff:** `Engraving.Rests` (bar rests, empty
-  staves) and `Column` staves keyed by `{part_id, staff}`. Moving notes
+- **PR 4a, every event has a part (done, #115):** the `part_id` fields
+  and the fill; `Placement` carries the part (`Editing.Place` gives a
+  missing one the first part); `Fillers.refill/3` puts fillers in the first
+  part; `DrawMusic.Music.Staves` (`of/1`, `of_event/1`, `first_part_id/1`).
+- **PR 4b is split by kind of change** (it touched ~16 files whole):
+- **PR 4b-i, comparing events by whole staff (in review):** wherever two
+  notes or rests are compared, the staff is `{part_id, staff}`:
+  `Entry.chord_key/1`, `Spans.overlapping_in_voice?/2`, `Ties.tieable?/2`,
+  `Beaming` (a `BeamGroup` has its part), `Editing.Time.delete/4` (gaps
+  closed per staff), and the filler-id key. No function's arguments change.
+- **PR 4b-ii, staff arguments:** `insert_point`, `insert_time`,
+  `clear_span`, `clear_time` and `select_range` take `{part_id, staff}`;
+  `Editing.Place` and the web callers (placing, commands, the score
+  canvas's range selection, `PlayRange`) pass the first part's.
+- **PR 4c, gaps and engraving per staff:** `Gaps` (the empty staves of a
+  bar come from the score's staves), `Fillers.silent_bar?/2` and
+  `bar_silences/1`, `Engraving.Rests` (bar rests, empty staves) and
+  `Column` staves keyed by `{part_id, staff}`. Moving notes
   between a part's own staves (`StaffCrossing`, `Pitches`) is PR 5.
