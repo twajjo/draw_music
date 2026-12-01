@@ -13,7 +13,7 @@ defmodule DrawMusic.Engraving.Rests do
   """
 
   alias DrawMusic.Engraving.{Glyph, Item, MeasureGeometry, Smufl, Staff}
-  alias DrawMusic.Music.{Context, Duration, Fillers, Gaps, Measure}
+  alias DrawMusic.Music.{Context, Duration, Fillers, Gaps, Measure, Staves}
 
   @half_space 0.5
   @dot_gap 0.3
@@ -35,20 +35,20 @@ defmodule DrawMusic.Engraving.Rests do
   }
 
   @doc """
-  The staves `measure` shows as a single whole rest centred in the bar
-  (whatever the meter): a staff with nothing on it, a silent bar, or one
-  rest filling the bar in a single voice. The editor hit-tests those rests
-  where they're drawn, not at beat 1.
+  Which of `staves` (the score's) `measure` shows as a single whole rest
+  centred in the bar (whatever the meter): a staff with nothing on it, a
+  silent bar, or one rest filling the bar in a single voice. The editor
+  hit-tests those rests where they're drawn, not at beat 1.
   """
-  @spec bar_rest_staves(Measure.t(), pos_integer()) :: [:treble | :bass]
-  def bar_rest_staves(%Measure{} = measure, capacity) do
+  @spec bar_rest_staves(Measure.t(), pos_integer(), [Staves.t()]) :: [Staves.t()]
+  def bar_rest_staves(%Measure{} = measure, capacity, staves) do
     voice_counts = Measure.voice_counts(measure)
 
-    for staff <- [:treble, :bass],
+    for staff <- staves,
         not Map.has_key?(voice_counts, staff) or Fillers.silent_bar?(measure, staff) or
           Enum.any?(
             measure.rests,
-            &(&1.staff == staff and bar_rest?(&1, capacity, voice_counts[staff]))
+            &(Staves.of_event(&1) == staff and bar_rest?(&1, capacity, voice_counts[staff]))
           ),
         do: staff
   end
@@ -58,9 +58,10 @@ defmodule DrawMusic.Engraving.Rests do
   def bar_rest_width, do: Smufl.width(:restWhole)
 
   @doc """
-  Items for the rests of `measure` laid out in `geom`: stored rests (one
-  whole-bar rest for a silent bar), then a whole-bar rest on each empty
-  staff, then rests in the gaps of each voice on a staff with notes.
+  Items for the rests of `measure` laid out in `geom` (whose `staves` are
+  the score's): stored rests (one whole-bar rest for a silent bar), then a
+  whole-bar rest on each empty staff, then rests in the gaps of each voice
+  on a staff with notes.
   """
   @spec items(Measure.t(), MeasureGeometry.t(), Context.t()) :: [Item.t()]
   def items(%Measure{} = measure, %MeasureGeometry{} = geom, %Context{} = ctx) do
@@ -68,20 +69,20 @@ defmodule DrawMusic.Engraving.Rests do
 
     stored =
       measure.rests
-      |> Enum.group_by(& &1.staff)
+      |> Enum.group_by(&Staves.of_event/1)
       |> Enum.flat_map(fn {staff, rests} ->
         staff_rests(measure, staff, rests, geom, voice_counts[staff])
       end)
 
     empty_staves =
-      for staff <- [:treble, :bass], not Map.has_key?(voice_counts, staff) do
-        bar_rest(staff, geom, nil)
+      for {_part_id, kind} = staff <- geom.staves, not Map.has_key?(voice_counts, staff) do
+        bar_rest(kind, geom, nil)
       end
 
     gaps =
-      for rest <- Gaps.rests(measure, geom.capacity, ctx),
-          Map.has_key?(voice_counts, rest.staff),
-          item <- rest(rest, geom, voice_counts[rest.staff]),
+      for rest <- Gaps.rests(measure, geom.capacity, ctx, geom.staves),
+          Map.has_key?(voice_counts, Staves.of_event(rest)),
+          item <- rest(rest, geom, voice_counts[Staves.of_event(rest)]),
           do: item
 
     stored ++ empty_staves ++ gaps
@@ -127,11 +128,11 @@ defmodule DrawMusic.Engraving.Rests do
 
   # A silent bar's rests are drawn as one whole-bar rest with the first
   # one's id; other stored rests one by one.
-  defp staff_rests(measure, staff, rests, geom, voices) do
+  defp staff_rests(measure, {_part_id, kind} = staff, rests, geom, voices) do
     case Fillers.silent_bar?(measure, staff) do
       true ->
         first = Enum.min_by(rests, & &1.offset)
-        [bar_rest(staff, geom, first.id)]
+        [bar_rest(kind, geom, first.id)]
 
       false ->
         Enum.flat_map(rests, &rest(&1, geom, voices))

@@ -1,12 +1,13 @@
 defmodule DrawMusic.Music.Measure do
   @moduledoc """
-  One bar of the grand staff: the notes and rests of both staves.
+  One bar of the score: the notes and rests of all its staves (see
+  `DrawMusic.Music.Staves`).
   """
 
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias DrawMusic.Music.{Note, Rest}
+  alias DrawMusic.Music.{Note, Rest, Staves}
 
   @primary_key {:id, :binary_id, autogenerate: true}
   embedded_schema do
@@ -32,10 +33,10 @@ defmodule DrawMusic.Music.Measure do
   How many voices each staff of `measure` uses, counting notes and rests.
   A staff with nothing on it is absent from the map.
   """
-  @spec voice_counts(t()) :: %{optional(:treble | :bass) => pos_integer()}
+  @spec voice_counts(t()) :: %{optional(Staves.t()) => pos_integer()}
   def voice_counts(%__MODULE__{} = measure) do
     (measure.notes ++ measure.rests)
-    |> Enum.group_by(& &1.staff, & &1.voice)
+    |> Enum.group_by(&Staves.of_event/1, & &1.voice)
     |> Map.new(fn {staff, voices} -> {staff, length(Enum.uniq(voices))} end)
   end
 end

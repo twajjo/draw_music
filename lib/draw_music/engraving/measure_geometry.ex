@@ -11,12 +11,15 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
   `content_x` is beat 1 and `content_end` the end of the last column's
   space. A measure with no columns maps linearly with `scale` (staff spaces
   per tick). `bar_rests` are the staves drawn as one whole rest centred in
-  the bar (`DrawMusic.Engraving.Rests.bar_rest_staves/2`).
+  the bar (`DrawMusic.Engraving.Rests.bar_rest_staves/2`), by kind.
+
+  `staves` are the score's staves (`DrawMusic.Music.Staves`), which the
+  engraver lays out per staff; they stay on the server.
   """
 
   alias DrawMusic.Engraving.Column
 
-  @derive Jason.Encoder
+  @derive {Jason.Encoder, except: [:staves]}
   @enforce_keys [
     :index,
     :x,
@@ -40,7 +43,8 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
     :scale,
     :gap,
     :columns,
-    bar_rests: []
+    bar_rests: [],
+    staves: []
   ]
 
   @type t :: %__MODULE__{
@@ -54,7 +58,8 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
           scale: float(),
           gap: float(),
           columns: [Column.t()],
-          bar_rests: [:treble | :bass]
+          bar_rests: [DrawMusic.Music.Note.staff()],
+          staves: [DrawMusic.Music.Staves.t()]
         }
 
   @doc "Ticks into the measure at `x` (in a gap: the next column's offset)."

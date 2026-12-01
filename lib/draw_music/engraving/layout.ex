@@ -40,7 +40,7 @@ defmodule DrawMusic.Engraving.Layout do
     Tie
   }
 
-  alias DrawMusic.Music.{Context, Duration, Measure, Score, TempoChange, Timeline}
+  alias DrawMusic.Music.{Context, Duration, Measure, Score, Staves, TempoChange, Timeline}
 
   @spacing 8
   @min_stretch_fill 0.6
@@ -91,6 +91,7 @@ defmodule DrawMusic.Engraving.Layout do
     scale = Keyword.get(opts, :spacing, @spacing) / Duration.ppq()
     last = length(score.measures) - 1
     tied_in = tied_in(score)
+    staves = Staves.of(score)
 
     # Each measure at its natural width; systems place and stretch them.
     measures =
@@ -98,7 +99,7 @@ defmodule DrawMusic.Engraving.Layout do
       |> Enum.zip(Timeline.bars(score, ctx))
       |> Enum.with_index()
       |> Enum.map(fn {{measure, {start, capacity}}, index} ->
-        {measure, natural_geometry(measure, index, start, capacity, scale)}
+        {measure, natural_geometry(measure, index, {start, capacity}, scale, staves)}
       end)
 
     {systems, anchors} =
@@ -299,7 +300,7 @@ defmodule DrawMusic.Engraving.Layout do
   # A measure at its natural width, x from its left edge: a column for each
   # moment something starts (and beat 1), each one gap after the room the
   # previous one needs.
-  defp natural_geometry(measure, index, start, capacity, scale) do
+  defp natural_geometry(measure, index, {start, capacity}, scale, staves) do
     starts =
       [{0, nil} | Enum.map(measure.notes ++ measure.rests, &{&1.offset, &1.staff})]
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
@@ -335,7 +336,9 @@ defmodule DrawMusic.Engraving.Layout do
       scale: scale,
       gap: @insert_gap,
       columns: columns,
-      bar_rests: Rests.bar_rest_staves(measure, capacity)
+      bar_rests:
+        for({_part_id, kind} <- Rests.bar_rest_staves(measure, capacity, staves), do: kind),
+      staves: staves
     }
   end
 

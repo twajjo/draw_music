@@ -200,14 +200,19 @@ Each PR keeps a one-part grand score working exactly as today.
   `Entry.chord_key/1`, `Spans.overlapping_in_voice?/2`, `Ties.tieable?/2`,
   `Beaming` (a `BeamGroup` has its part), `Editing.Time.delete/4` (gaps
   closed per staff), and the filler-id key. No function's arguments change.
-- **PR 4b-ii, staff arguments (in review):** `insert_point`,
+- **PR 4b-ii, staff arguments (done, #117):** `insert_point`,
   `insert_time`, `clear_span`, `clear_time` and `select_range` take
   `{part_id, staff}` (`select_range` without staves: all the score's).
   `Staves.of/1` of a score without parts yet is `{nil, :treble}` and
   `{nil, :bass}`. Placing in the editor uses the first part's staff;
   paste, lengthen and the tie-follow check use the event's own staff.
-- **PR 4c, gaps and engraving per staff:** `Gaps` (the empty staves of a
-  bar come from the score's staves), `Fillers.silent_bar?/2` and
-  `bar_silences/1`, `Engraving.Rests` (bar rests, empty staves) and
-  `Column` staves keyed by `{part_id, staff}`. Moving notes
+- **PR 4c, gaps and engraving per staff (in review):** `Gaps.rests/4`
+  takes the score's staves (each filler rest in its staff's part, so
+  `Fillers.refill/3` no longer stamps one); `Fillers.silent_bar?/2` and
+  `bar_silences/1` per staff; `Measure.voice_counts/1` keyed by staff;
+  `Engraving.Rests` and `Engraving.Notes` (chords, beams, stems) per
+  staff, from `MeasureGeometry.staves` (kept off the JSON). The browser
+  still gets staff kinds (`bar_rests`, `Column.staves`) until PR 9, and
+  every staff is still drawn where its kind is on the grand staff until
+  PR 6 stacks the parts. Moving notes
   between a part's own staves (`StaffCrossing`, `Pitches`) is PR 5.

@@ -33,7 +33,7 @@ defmodule DrawMusic.Music.SilentBarsTest do
       claimed = %{measure | rests: Enum.map(measure.rests, &Fillers.claim/1)}
       score = %{session.score | measures: [claimed]}
 
-      refute Fillers.silent_bar?(claimed, :treble)
+      refute Fillers.silent_bar?(claimed, {nil, :treble})
       assert length(rests(Layout.layout(score, @five_four))) == 4
     end
   end

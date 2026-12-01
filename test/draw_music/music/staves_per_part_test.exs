@@ -8,8 +8,9 @@ defmodule DrawMusic.Music.StavesPerPartTest do
 
   import DrawMusic.MusicHelpers, only: [pitch!: 1]
 
-  alias DrawMusic.Music.{Beaming, Context, Duration, Editing, Entry, Measure, Note, Part, Score}
-  alias DrawMusic.Music.{Ties, Timeline}
+  alias DrawMusic.Engraving.Layout
+  alias DrawMusic.Music.{Beaming, Context, Duration, Editing, Entry, Fillers, Gaps, Measure}
+  alias DrawMusic.Music.{Note, Part, Score, Session, Staves, Ties, Timeline}
 
   @ctx %Context{}
   @quarter Duration.ticks(:quarter)
@@ -95,6 +96,31 @@ defmodule DrawMusic.Music.StavesPerPartTest do
     assert MapSet.subset?(ids.([flute_note.id, piano_note.id]), ids.(all))
     assert flute_note.id in flute_only
     refute piano_note.id in flute_only
+  end
+
+  test "an empty bar gets filler rests on every part's staves, each in its part", ctx do
+    score = score([], ctx)
+
+    rests = Gaps.rests(hd(score.measures), Context.measure_ticks(@ctx), @ctx, Staves.of(score))
+
+    assert Enum.map(rests, &Staves.of_event/1) == Staves.of(score)
+  end
+
+  test "the flute can have a silent bar while the piano plays", ctx do
+    session = Session.new(score([note(ctx.piano, 0, :quarter)], ctx), @ctx)
+    [measure] = session.score.measures
+
+    assert Fillers.silent_bar?(measure, {ctx.flute, :treble})
+    refute Fillers.silent_bar?(measure, {ctx.piano, :treble})
+  end
+
+  test "notes together on two parts' treble staves are drawn as two chords", ctx do
+    score = score([note(ctx.flute, 0, :quarter), note(ctx.piano, 0, :quarter)], ctx)
+
+    stems =
+      for system <- Layout.layout(score, @ctx).systems, %{role: :stem} <- system.items, do: 1
+
+    assert length(stems) == 2
   end
 
   defp entries(notes, ctx) do
