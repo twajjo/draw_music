@@ -107,6 +107,16 @@ defmodule DrawMusic.Library.ArrangementsTest do
     end
   end
 
+  test "an arrangement is named after its parts, in score order" do
+    named = fn names ->
+      Arrangement.name(%Arrangement{parts: Enum.map(names, &%Part{name: &1})})
+    end
+
+    assert named.(["Flute"]) == "Flute"
+    assert named.(["Flute", "Piano"]) == "Flute and Piano"
+    assert named.(["Flute", "Oboe", "Piano"]) == "Flute, Oboe and Piano"
+  end
+
   test "an arrangement needs at least one part" do
     refute Arrangement.changeset(%Arrangement{}, %{parts: []}).valid?
   end

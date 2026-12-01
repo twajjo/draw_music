@@ -64,6 +64,18 @@ defmodule DrawMusic.Library.Arrangement do
   end
 
   @doc """
+  The arrangement's name, from its parts' names in score order:
+  "Flute", "Flute and Piano", "Flute, Oboe and Piano".
+  """
+  @spec name(t()) :: String.t()
+  def name(%__MODULE__{parts: parts}) do
+    case Enum.map(parts, & &1.name) do
+      [only] -> only
+      names -> Enum.join(Enum.drop(names, -1), ", ") <> " and " <> List.last(names)
+    end
+  end
+
+  @doc """
   The slug for an arrangement of `parts`: their names, lowercased and
   joined with hyphens; nil for the one-part grand piano arrangement, which
   keeps the short address.

@@ -1,8 +1,9 @@
 defmodule DrawMusic.Library.Key do
   @moduledoc """
   A key a composition is kept in, e.g. G major. `sf` is the key signature as
-  MIDI stores it: -7..-1 flats, 0 none, 1..7 sharps. Versions are numbered
-  within their key.
+  MIDI stores it: -7..-1 flats, 0 none, 1..7 sharps. Its versions are kept
+  in arrangements (`DrawMusic.Library.Arrangement`) and numbered within
+  them.
   """
 
   use Ecto.Schema
@@ -41,6 +42,21 @@ defmodule DrawMusic.Library.Key do
           inserted_at: DateTime.t() | nil,
           updated_at: DateTime.t() | nil
         }
+
+  @doc """
+  The key's versions grouped by their arrangement, arrangements in the
+  order they were made and versions by number. The versions must be
+  loaded with their arrangement.
+  """
+  @spec by_arrangement(t()) :: [{Arrangement.t(), [Version.t()]}]
+  def by_arrangement(%__MODULE__{versions: versions}) do
+    versions
+    |> Enum.group_by(& &1.arrangement)
+    |> Enum.sort_by(fn {arrangement, _versions} -> {arrangement.inserted_at, arrangement.id} end)
+    |> Enum.map(fn {arrangement, versions} ->
+      {arrangement, Enum.sort_by(versions, & &1.number)}
+    end)
+  end
 
   @doc """
   Changeset for `sf` and `mode`; `composition_id` is set by the context.

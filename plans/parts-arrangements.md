@@ -146,15 +146,18 @@ Each PR keeps a one-part grand score working exactly as today.
 - **PR 2b is split into 2b-i and 2b-ii.**
 - **Refactor (done, #110):** the arrangement helpers moved to
   `DrawMusic.Library.Arrangements`, keeping `library.ex` under 500 lines.
-- **PR 2b-i, saving and deleting by arrangement (in review):**
+- **PR 2b-i, saving and deleting by arrangement (done, #111):**
   `save_in_arrangement/5` (scope, composition, key attrs, parts, version
   attrs) replaces `save_in_key/4`; the arrangement is found or made by
   its parts' signature. Its callers (a key change in the editor, a MIDI
   import as a new version) pass one grand part on the version's
   instrument until parts can be edited. `delete_version/2` cascades
   version → arrangement → key, refusing the composition's last version.
-- **PR 2b-ii, the list and picker grouped by arrangement:** keys preload
-  their arrangements (in the order they were made) with their versions;
-  the composition row and version picker group by them, naming an
-  arrangement only in a key that has several; the delete question names
-  it too.
+- **PR 2b-ii, the list and picker grouped by arrangement (in review):**
+  the versions already come with their arrangement, so `Key.by_arrangement/1`
+  groups them (arrangements in the order they were made) and
+  `Arrangement.name/1` names one from its parts ("Flute and Piano"); the
+  composition row, its delete question and the version picker name an
+  arrangement only in a key that has several. Milestone A is then done.
+  `library_components.ex` is at 498 lines: the version picker should move
+  to its own module (a refactor PR) before it grows again.
