@@ -13,7 +13,6 @@ defmodule DrawMusic.Music.Editing.Time do
     Editing,
     Entry,
     Fillers,
-    Note,
     Score,
     Spans,
     Staves,
@@ -25,24 +24,26 @@ defmodule DrawMusic.Music.Editing.Time do
   alias DrawMusic.Music.Editing.Rebuild
 
   @doc """
-  `entries` with the time from `from` to `to` cleared on each of `staves`,
+  `entries` with the time from `from` to `to` cleared on each of `staves`
+  (`DrawMusic.Music.Staves`),
   in every voice: an item sounding into it from earlier is shortened to
   end at `from`, and every other item touching it goes. Nothing moves; the
   rebuild refills with rests whatever is left uncovered.
   """
-  @spec clear_span([Entry.t()], [Note.staff()], non_neg_integer(), non_neg_integer()) ::
+  @spec clear_span([Entry.t()], [Staves.t()], non_neg_integer(), non_neg_integer()) ::
           [Entry.t()]
   def clear_span(entries, staves, from, to) do
     Enum.flat_map(entries, fn entry ->
       touched? =
-        entry.event.staff in staves and entry.start < to and from < Entry.end_tick(entry)
+        Staves.of_event(entry.event) in staves and entry.start < to and
+          from < Entry.end_tick(entry)
 
       if touched?, do: trim_before(entry, from), else: [entry]
     end)
   end
 
   @doc "Clears the time from `from` to `to` on `staves` (see `clear_span/4`), for overwriting."
-  @spec clear_time(Score.t(), Context.t(), non_neg_integer(), non_neg_integer(), [Note.staff()]) ::
+  @spec clear_time(Score.t(), Context.t(), non_neg_integer(), non_neg_integer(), [Staves.t()]) ::
           Editing.result()
   def clear_time(%Score{} = score, %Context{} = ctx, from, to, staves) do
     Rebuild.rebuild(score, ctx, clear_span(Timeline.flatten(score, ctx), staves, from, to))
@@ -90,25 +91,25 @@ defmodule DrawMusic.Music.Editing.Time do
   end
 
   @doc """
-  Where an insert at tick `at` on `staff` lands, like a text cursor among
+  Where an insert at tick `at` on `staff` (`DrawMusic.Music.Staves`) lands, like a text cursor among
   characters: every note and rest is one, the rests that end the piece
   included, so it lands where it's put, never inside an item. Where a note
   or rest starts, there (in front of it); inside a note, where it ends;
   inside a rest, in front of it, so it stays in the bar it was put in.
   """
-  @spec insert_point(Score.t(), Context.t(), Note.staff(), non_neg_integer()) ::
+  @spec insert_point(Score.t(), Context.t(), Staves.t(), non_neg_integer()) ::
           non_neg_integer()
-  def insert_point(%Score{} = score, %Context{} = ctx, staff, at) do
+  def insert_point(%Score{} = score, %Context{} = ctx, {part_id, kind}, at) do
     spans =
-      for %{event: %{staff: ^staff}} = entry <- Timeline.flatten(score, ctx),
+      for %{event: %{part_id: ^part_id, staff: ^kind}} = entry <- Timeline.flatten(score, ctx),
           do: {entry.kind, entry.start, Entry.end_tick(entry)}
 
     Spans.cursor(spans, at)
   end
 
   @doc """
-  Inserts `ticks` of time at absolute tick `at` on one staff: every event on
-  `staff` starting at or after `at` moves right by `ticks`, through the end
+  Inserts `ticks` of time at absolute tick `at` on one staff
+  (`DrawMusic.Music.Staves`): every event on `staff` starting at or after `at` moves right by `ticks`, through the end
   of the piece. An event sounding across `at` is split there and its tail
   moves; the tie between a note's halves is dropped, since they no longer
   touch. Filler rests don't move: the gaps between moved events move with
@@ -124,7 +125,7 @@ defmodule DrawMusic.Music.Editing.Time do
           Context.t(),
           non_neg_integer(),
           pos_integer(),
-          Note.staff(),
+          Staves.t(),
           Wall.t() | nil
         ) :: Editing.result()
   def insert_time(%Score{} = score, %Context{} = ctx, at, ticks, staff, wall \\ nil)
@@ -188,16 +189,21 @@ defmodule DrawMusic.Music.Editing.Time do
   end
 
   @doc """
-  Ids of the events starting in ticks `from..to-1` on the given staves. A
+  Ids of the events starting in ticks `from..to-1` on the given staves
+  (all of the score's when none are given, see `DrawMusic.Music.Staves`). A
   filler rest counts only when it also ends within the range, so a band
   over a few notes doesn't take in a bar-long rest on the other staff.
   """
-  @spec select_range(Score.t(), Context.t(), integer(), integer(), [Note.staff()]) ::
+  @spec select_range(Score.t(), Context.t(), integer(), integer(), [Staves.t()] | nil) ::
           [Editing.id()]
+  def select_range(%Score{} = score, %Context{} = ctx, from, to, nil = _staves) do
+    select_range(score, ctx, from, to, Staves.of(score))
+  end
+
   def select_range(%Score{} = score, %Context{} = ctx, from, to, staves) do
     for entry <- Timeline.flatten(score, ctx),
         entry.start >= from and entry.start < to,
-        entry.event.staff in staves,
+        Staves.of_event(entry.event) in staves,
         not Fillers.filler?(entry) or Entry.end_tick(entry) <= to do
       entry.event.id
     end
@@ -263,7 +269,13 @@ defmodule DrawMusic.Music.Editing.Time do
   # What inserting time does to an entry: on another staff, before `at`, or
   # at or past the wall, it stays; one sounding across `at` is split, its
   # tail moving; one starting at or after `at` moves.
-  defp shifted_by_insert(%{event: %{staff: staff}} = entry, staff, at, ticks, wall) do
+  defp shifted_by_insert(
+         %{event: %{part_id: part, staff: kind}} = entry,
+         {part, kind},
+         at,
+         ticks,
+         wall
+       ) do
     cond do
       wall && entry.start >= wall.at_tick ->
         :stays

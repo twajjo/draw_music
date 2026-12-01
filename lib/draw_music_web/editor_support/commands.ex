@@ -17,6 +17,7 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
     MeasureLock,
     Note,
     Pitch,
+    Staves,
     TempoEditing,
     Timeline
   }
@@ -179,7 +180,7 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
 
     staves =
       clipboard.entries
-      |> Enum.map(& &1.event.staff)
+      |> Enum.map(&Staves.of_event(&1.event))
       |> Enum.uniq()
 
     fn score, ctx, lock ->
@@ -298,7 +299,8 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
   end
 
   defp follows?(entry, from) do
-    entry.start == from.start + from.ticks and entry.event.staff == from.event.staff and
+    entry.start == from.start + from.ticks and
+      Staves.of_event(entry.event) == Staves.of_event(from.event) and
       Note.midi(entry.event) == Note.midi(from.event)
   end
 
@@ -334,7 +336,8 @@ defmodule DrawMusicWeb.EditorSupport.Commands do
 
   defp make_room(score, ctx, entry, extra, true = _insert?, lock) when extra > 0 do
     wall = MeasureLock.wall_at(lock, score, ctx, entry.start)
-    Editing.insert_time(score, ctx, entry.start + entry.ticks, extra, entry.event.staff, wall)
+    staff = Staves.of_event(entry.event)
+    Editing.insert_time(score, ctx, entry.start + entry.ticks, extra, staff, wall)
   end
 
   defp make_room(score, _ctx, _entry, _extra, _insert?, _lock), do: {:ok, score}

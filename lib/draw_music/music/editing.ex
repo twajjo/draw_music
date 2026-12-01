@@ -48,6 +48,7 @@ defmodule DrawMusic.Music.Editing do
     Note,
     Placement,
     Score,
+    Staves,
     Ties,
     Wall
   }
@@ -91,7 +92,7 @@ defmodule DrawMusic.Music.Editing do
   defdelegate chordify(score, ctx, ids, pitches_for), to: ChordEdits
 
   @doc "Clears time for overwriting (see `DrawMusic.Music.Editing.Time.clear_time/5`)."
-  @spec clear_time(Score.t(), Context.t(), non_neg_integer(), non_neg_integer(), [Note.staff()]) ::
+  @spec clear_time(Score.t(), Context.t(), non_neg_integer(), non_neg_integer(), [Staves.t()]) ::
           result()
   defdelegate clear_time(score, ctx, from, to, staves), to: Time
 
@@ -116,7 +117,7 @@ defmodule DrawMusic.Music.Editing do
   defdelegate insert_measure(score, ctx, index), to: Measures
 
   @doc "Where an insert lands (see `DrawMusic.Music.Editing.Time.insert_point/4`)."
-  @spec insert_point(Score.t(), Context.t(), Note.staff(), non_neg_integer()) ::
+  @spec insert_point(Score.t(), Context.t(), Staves.t(), non_neg_integer()) ::
           non_neg_integer()
   defdelegate insert_point(score, ctx, staff, at), to: Time
 
@@ -126,7 +127,7 @@ defmodule DrawMusic.Music.Editing do
           Context.t(),
           non_neg_integer(),
           pos_integer(),
-          Note.staff(),
+          Staves.t(),
           Wall.t() | nil
         ) :: result()
   defdelegate insert_time(score, ctx, at, ticks, staff, wall \\ nil), to: Time
@@ -178,8 +179,8 @@ defmodule DrawMusic.Music.Editing do
 
   @doc "Ids of the events in a range (see `DrawMusic.Music.Editing.Time.select_range/5`)."
   @spec select_range(Score.t(), Context.t(), integer(), integer()) :: [id()]
-  @spec select_range(Score.t(), Context.t(), integer(), integer(), [Note.staff()]) :: [id()]
-  defdelegate select_range(score, ctx, from, to, staves \\ [:treble, :bass]), to: Time
+  @spec select_range(Score.t(), Context.t(), integer(), integer(), [Staves.t()] | nil) :: [id()]
+  defdelegate select_range(score, ctx, from, to, staves \\ nil), to: Time
 
   @doc "Sets alterations (see `DrawMusic.Music.Editing.Pitches.set_alter/4`)."
   @spec set_alter(Score.t(), Context.t(), [id()], -2..2) :: result()

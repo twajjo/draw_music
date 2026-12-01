@@ -77,7 +77,7 @@ defmodule DrawMusic.Music.Editing.Place do
   # (see `DrawMusic.Music.Editing.Time.clear_span/4`).
   defp clear_span(entries, [first | _] = new_entries) do
     to = Enum.max(Enum.map(new_entries, &Entry.end_tick/1))
-    Time.clear_span(entries, [first.event.staff], first.start, to)
+    Time.clear_span(entries, [Staves.of_event(first.event)], first.start, to)
   end
 
   # A placement without a part goes on the score's first part.
