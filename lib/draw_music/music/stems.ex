@@ -9,8 +9,9 @@ defmodule DrawMusic.Music.Stems do
   middle line decides, and when the extremes are equally far, stems go down.
   """
 
-  # Middle lines: B4 on the treble staff, D3 on the bass staff.
-  @middle %{treble: 34, bass: 22}
+  # Middle lines: B4 on the treble staff, D3 on the bass staff, B3 on the
+  # treble 8vb staff, C4 on the alto staff, A3 on the tenor staff.
+  @middle %{treble: 34, bass: 22, treble_8vb: 27, alto: 28, tenor: 26}
 
   alias DrawMusic.Music.Note
 

@@ -63,6 +63,8 @@ defmodule DrawMusic.Engraving.Header do
   # The clef each kind of staff opens with.
   defp clef_glyph(:treble), do: :gClef
   defp clef_glyph(:bass), do: :fClef
+  defp clef_glyph(:treble_8vb), do: :gClef8vb
+  defp clef_glyph(kind) when kind in [:alto, :tenor], do: :cClef
 
   defp digit_items(glyphs, x, y) do
     glyphs

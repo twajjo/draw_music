@@ -236,7 +236,7 @@ Each PR keeps a one-part grand score working exactly as today.
   moves only: the system header (clef, key and time signatures) to
   `Engraving.Header`; staff lines, barlines and the brace to
   `Engraving.SystemFrame`.
-- **PR 6a, staves stacked (in review):** `Engraving.StaffStack` gives each of the
+- **PR 6a, staves stacked (done, #121):** `Engraving.StaffStack` gives each of the
   score's staves (`Staves.of/1`) its top y, top to bottom (8 spaces within
   a part, 10 between parts); `Staff`'s functions take a staff's place
   (kind and top) instead of the fixed grand staff; notes, rests, ledger
@@ -250,6 +250,9 @@ Each PR keeps a one-part grand score working exactly as today.
   (off the JSON). `Glyph.staff` stays a kind (the browser's `data-staff`),
   so note-name reading aids on stacked staves wait for PR 9. The brace
   still spans the whole system until PR 7.
-- **PR 6b, clefs for every layout:** treble 8vb (G clef with an 8 below),
+- **PR 6b, clefs for every layout (in review):** treble 8vb (G clef with an 8 below),
   alto and tenor (C clef on the middle or fourth line): each kind's top
   line, clef line and key-signature positions. Percussion stays in PR 16.
+  As built: `Staff`'s tables (top line, clef line, key-signature shift;
+  tenor sharps start on F3 as engravers write them), `Stems`' middle lines,
+  `Header`'s clef glyphs (`gClef8vb`, `cClef`, added to `Smufl`).
