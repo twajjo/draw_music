@@ -206,7 +206,7 @@ Each PR keeps a one-part grand score working exactly as today.
   `Staves.of/1` of a score without parts yet is `{nil, :treble}` and
   `{nil, :bass}`. Placing in the editor uses the first part's staff;
   paste, lengthen and the tie-follow check use the event's own staff.
-- **PR 4c, gaps and engraving per staff (in review):** `Gaps.rests/4`
+- **PR 4c, gaps and engraving per staff (done, #118):** `Gaps.rests/4`
   takes the score's staves (each filler rest in its staff's part, so
   `Fillers.refill/3` no longer stamps one); `Fillers.silent_bar?/2` and
   `bar_silences/1` per staff; `Measure.voice_counts/1` keyed by staff;
@@ -216,3 +216,15 @@ Each PR keeps a one-part grand score working exactly as today.
   every staff is still drawn where its kind is on the grand staff until
   PR 6 stacks the parts. Moving notes
   between a part's own staves (`StaffCrossing`, `Pitches`) is PR 5.
+- **Decided (2026-11-30): range limits wait for the parts dialog.** Every
+  part keeps the piano's range (A0–C8) until PR 10, when the list of
+  instruments offered for parts (and their ranges) is decided. PR 5 is
+  only staff crossing within a part.
+- **PR 5, notes cross only to their own part's staves (in review):**
+  `StaffCrossing` keeps a moved note in its part: it crosses to the other
+  staff only when its part has it (a grand part: treble ↔ bass); a note
+  of a one-staff part stays on its staff, on ledger lines, however far it
+  goes. Putting notes on a staff ("Put on the bass staff") leaves alone a
+  note whose part has no such staff. Joining a chord, finding a free
+  voice and clearing rests under it look at its own part's staff only.
+  `Editing.Pitches` passes the score's staves (`Staves.of/1`).

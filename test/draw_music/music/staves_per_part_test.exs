@@ -123,8 +123,79 @@ defmodule DrawMusic.Music.StavesPerPartTest do
     assert length(stems) == 2
   end
 
+  test "a flute note dragged low stays on the flute's staff, on ledger lines", ctx do
+    flute_note = note(ctx.flute, 0, :quarter)
+    {low, _alter} = pitch!("C3")
+
+    {:ok, moved, id} =
+      Editing.move_to_staff(score([flute_note], ctx), @ctx, flute_note.id, :treble, low)
+
+    assert %Note{part_id: part_id, staff: :treble, step: ^low} = find(moved, id)
+    assert part_id == ctx.flute
+  end
+
+  test "a piano note dragged as low crosses to the piano's bass staff", ctx do
+    piano_note = note(ctx.piano, 0, :quarter)
+    {low, _alter} = pitch!("C3")
+
+    {:ok, moved, id} =
+      Editing.move_to_staff(score([piano_note], ctx), @ctx, piano_note.id, :treble, low)
+
+    assert %Note{part_id: part_id, staff: :bass} = find(moved, id)
+    assert part_id == ctx.piano
+  end
+
+  test "transposing a flute note far down keeps it on the flute's staff", ctx do
+    flute_note = note(ctx.flute, 0, :quarter)
+
+    {:ok, moved} = Editing.move_steps(score([flute_note], ctx), @ctx, [flute_note.id], -14)
+
+    assert %Note{staff: :treble} = find(moved, flute_note.id)
+  end
+
+  test "Put on the bass staff leaves a flute note alone and moves a piano note", ctx do
+    flute_note = note(ctx.flute, 0, :quarter)
+    piano_note = note(ctx.piano, 0, :quarter)
+    score = score([flute_note, piano_note], ctx)
+
+    {:ok, put} = Editing.put_on_staff(score, @ctx, [flute_note.id, piano_note.id], :bass)
+
+    assert %Note{staff: :treble} = find(put, flute_note.id)
+    assert %Note{staff: :bass} = find(put, piano_note.id)
+  end
+
+  test "a piano note crossing to the bass doesn't join a chord on another part's bass", ctx do
+    organ = Part.grand(19)
+
+    organ_note = %{
+      note(organ.id, 0, :quarter)
+      | staff: :bass,
+        voice: 2,
+        step: elem(pitch!("C3"), 0)
+    }
+
+    piano_note = note(ctx.piano, 0, :quarter)
+    parts = %{ctx | parts: [organ | tl(ctx.parts)]}
+    {low, _alter} = pitch!("B2")
+
+    {:ok, moved, id} =
+      Editing.move_to_staff(
+        score([organ_note, piano_note], parts),
+        @ctx,
+        piano_note.id,
+        :treble,
+        low
+      )
+
+    assert %Note{staff: :bass, voice: 1} = find(moved, id)
+  end
+
   defp entries(notes, ctx) do
     for e <- Timeline.flatten(score(notes, ctx), @ctx), e.kind == :note, do: e
+  end
+
+  defp find(score, id) do
+    Enum.find_value(score.measures, fn measure -> Enum.find(measure.notes, &(&1.id == id)) end)
   end
 
   defp note(part_id, offset, value) do
