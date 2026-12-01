@@ -275,7 +275,7 @@ defmodule DrawMusic.Music.EditingTest do
       {score, _id} = note!(score, @ctx, 0, "E4", %{staff: :treble, offset: 960, value: :quarter})
       {score, _id} = note!(score, @ctx, 0, "C3", %{staff: :bass, offset: 0, value: :whole})
 
-      {:ok, score} = Editing.insert_time(score, @ctx, 960, 480, :treble)
+      {:ok, score} = Editing.insert_time(score, @ctx, 960, 480, {nil, :treble})
 
       assert notes(score) == [
                {0, 0, "C3", :whole, 0},
@@ -287,7 +287,7 @@ defmodule DrawMusic.Music.EditingTest do
     test "splits a note sounding across the point and drops its tie" do
       {score, id} = note!(Score.new(), @ctx, 0, "G4", %{staff: :treble, offset: 0, value: :half})
 
-      {:ok, score} = Editing.insert_time(score, @ctx, 960, 960, :treble)
+      {:ok, score} = Editing.insert_time(score, @ctx, 960, 960, {nil, :treble})
 
       assert notes(score) == [{0, 0, "G4", :quarter, 0}, {0, 1920, "G4", :quarter, 0}]
       assert tie_chain(score, id) == [id]
@@ -297,7 +297,7 @@ defmodule DrawMusic.Music.EditingTest do
       {score, id} =
         note!(Score.new(1), @ctx, 0, "G4", %{staff: :treble, offset: 0, value: :whole})
 
-      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, :treble)
+      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, {nil, :treble})
 
       assert length(score.measures) == 2
       assert notes(score) == [{0, 960, "G4", :half, 1}, {1, 0, "G4", :quarter, 0}]
@@ -307,7 +307,7 @@ defmodule DrawMusic.Music.EditingTest do
     test "trailing filler rests shrink instead of moving" do
       {score, _id} = note!(Score.new(), @ctx, 0, "G4", %{staff: :treble, offset: 0, value: :half})
 
-      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, :treble)
+      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, {nil, :treble})
 
       assert length(score.measures) == 1
       assert notes(score) == [{0, 960, "G4", :half, 0}]
@@ -328,7 +328,7 @@ defmodule DrawMusic.Music.EditingTest do
 
       {score, _id} = note!(score, @ctx, 0, "E4", %{staff: :treble, offset: 1920, value: :quarter})
 
-      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, :treble)
+      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, {nil, :treble})
 
       assert notes(score) == [{0, 960, "C4", :quarter, 0}, {0, 2880, "E4", :quarter, 0}]
       assert rests(score) == [{0, 1920, :quarter, 0}]
@@ -340,7 +340,7 @@ defmodule DrawMusic.Music.EditingTest do
 
       {score, d} = note!(score, @ctx, 0, "D4", %{staff: :treble, offset: 1920, value: :half})
 
-      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, :treble)
+      {:ok, score} = Editing.insert_time(score, @ctx, 0, 960, {nil, :treble})
 
       assert notes(score) |> Enum.drop(1) == [
                {0, 2880, "D4", :quarter, 0},
@@ -360,8 +360,8 @@ defmodule DrawMusic.Music.EditingTest do
         note!(Score.new(2), @ctx, 0, "C4", %{staff: :treble, offset: 0, value: :quarter})
 
       # At the note: in front of it. Inside it: after it.
-      assert Editing.insert_point(score, @ctx, :treble, 0) == 0
-      assert Editing.insert_point(score, @ctx, :treble, 480) == 960
+      assert Editing.insert_point(score, @ctx, {nil, :treble}, 0) == 0
+      assert Editing.insert_point(score, @ctx, {nil, :treble}, 480) == 960
     end
 
     test "the rests that end the piece are items too: no point pulls back to the music" do
@@ -369,10 +369,10 @@ defmodule DrawMusic.Music.EditingTest do
         note!(Score.new(4), @ctx, 0, "C4", %{staff: :treble, offset: 0, value: :quarter})
 
       # In front of bar 4's whole rest, and of the empty bass staff's in bar 2.
-      assert Editing.insert_point(score, @ctx, :treble, 3 * 3840) == 3 * 3840
-      assert Editing.insert_point(score, @ctx, :bass, 3840) == 3840
+      assert Editing.insert_point(score, @ctx, {nil, :treble}, 3 * 3840) == 3 * 3840
+      assert Editing.insert_point(score, @ctx, {nil, :bass}, 3840) == 3840
       # Inside the whole rest: in front of it, in the bar it was put in.
-      assert Editing.insert_point(score, @ctx, :bass, 3840 + 960) == 3840
+      assert Editing.insert_point(score, @ctx, {nil, :bass}, 3840 + 960) == 3840
     end
 
     test "like a text cursor: in front of a rest between notes, never inside an item" do
@@ -380,9 +380,9 @@ defmodule DrawMusic.Music.EditingTest do
       {score, _id} = note!(score, @ctx, 0, "E4", %{staff: :treble, offset: 2880, value: :quarter})
 
       # The rest between them (beat 3) is an item like any other.
-      assert Editing.insert_point(score, @ctx, :treble, 1920) == 1920
+      assert Editing.insert_point(score, @ctx, {nil, :treble}, 1920) == 1920
       # Inside the half note: after it.
-      assert Editing.insert_point(score, @ctx, :treble, 960) == 1920
+      assert Editing.insert_point(score, @ctx, {nil, :treble}, 960) == 1920
     end
   end
 

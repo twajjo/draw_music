@@ -30,26 +30,28 @@ defmodule DrawMusic.Music.EditingWallTest do
 
   describe "insert_time/6" do
     test "without a wall, later music moves on to the end of the piece", %{score: score} do
-      {:ok, moved} = Editing.insert_time(score, @ctx, 960, 960, :treble)
+      {:ok, moved} = Editing.insert_time(score, @ctx, 960, 960, {nil, :treble})
       assert {1, 960, "G4", :half, 0} in notes(moved)
     end
 
     test "with nothing pushed past it, the wall lets the insert through", %{score: score} do
       # Bar 1 has a half's room after G4; pushing it a quarter stays inside.
       wall = %Wall{at_tick: 2 * @bar_ticks}
-      {:ok, moved} = Editing.insert_time(score, @ctx, @bar_ticks, 960, :treble, wall)
+      {:ok, moved} = Editing.insert_time(score, @ctx, @bar_ticks, 960, {nil, :treble}, wall)
       assert {1, 960, "G4", :half, 0} in notes(moved)
     end
 
     test "refusing: music pushed past the wall fails the edit", %{score: score} do
       wall = %Wall{at_tick: @bar_ticks}
-      assert Editing.insert_time(score, @ctx, 960, 960, :treble, wall) == {:error, :locked_full}
+
+      assert Editing.insert_time(score, @ctx, 960, 960, {nil, :treble}, wall) ==
+               {:error, :locked_full}
     end
 
     test "dropping: what's pushed past the wall goes, and music after it stays",
          %{score: score} do
       wall = %Wall{at_tick: @bar_ticks, overflow: :drop}
-      {:ok, moved} = Editing.insert_time(score, @ctx, 960, 960, :treble, wall)
+      {:ok, moved} = Editing.insert_time(score, @ctx, 960, 960, {nil, :treble}, wall)
 
       assert notes(moved) == [
                {0, 0, "C4", :quarter, 0},
@@ -61,7 +63,7 @@ defmodule DrawMusic.Music.EditingWallTest do
 
     test "dropping cuts a note straddling the wall at it", %{score: score} do
       wall = %Wall{at_tick: @bar_ticks, overflow: :drop}
-      {:ok, moved} = Editing.insert_time(score, @ctx, 960, 480, :treble, wall)
+      {:ok, moved} = Editing.insert_time(score, @ctx, 960, 480, {nil, :treble}, wall)
 
       assert {0, 3360, "F4", :eighth, 0} in notes(moved)
       assert {1, 0, "G4", :half, 0} in notes(moved)

@@ -20,8 +20,15 @@ defmodule DrawMusic.Music.Staves do
   def first_part_id(%Score{parts: [%Part{id: id} | _others]}), do: id
   def first_part_id(%Score{parts: []}), do: nil
 
-  @doc "The score's staves, top to bottom: each part's, in score order."
-  @spec of(Score.t()) :: [t()]
+  @doc """
+  The score's staves, top to bottom: each part's, in score order. A score
+  without parts yet (one being built, before `Score.with_parts/2`) is a
+  grand staff whose notes have no part: `{nil, :treble}` and
+  `{nil, :bass}`.
+  """
+  @spec of(Score.t()) :: [t() | {nil, Part.staff_kind()}]
+  def of(%Score{parts: []}), do: [{nil, :treble}, {nil, :bass}]
+
   def of(%Score{parts: parts}) do
     for %Part{id: id} = part <- parts, staff <- Part.staves(part), do: {id, staff}
   end

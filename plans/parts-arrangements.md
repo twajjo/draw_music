@@ -195,15 +195,17 @@ Each PR keeps a one-part grand score working exactly as today.
   missing one the first part); `Fillers.refill/3` puts fillers in the first
   part; `DrawMusic.Music.Staves` (`of/1`, `of_event/1`, `first_part_id/1`).
 - **PR 4b is split by kind of change** (it touched ~16 files whole):
-- **PR 4b-i, comparing events by whole staff (in review):** wherever two
+- **PR 4b-i, comparing events by whole staff (done, #116):** wherever two
   notes or rests are compared, the staff is `{part_id, staff}`:
   `Entry.chord_key/1`, `Spans.overlapping_in_voice?/2`, `Ties.tieable?/2`,
   `Beaming` (a `BeamGroup` has its part), `Editing.Time.delete/4` (gaps
   closed per staff), and the filler-id key. No function's arguments change.
-- **PR 4b-ii, staff arguments:** `insert_point`, `insert_time`,
-  `clear_span`, `clear_time` and `select_range` take `{part_id, staff}`;
-  `Editing.Place` and the web callers (placing, commands, the score
-  canvas's range selection, `PlayRange`) pass the first part's.
+- **PR 4b-ii, staff arguments (in review):** `insert_point`,
+  `insert_time`, `clear_span`, `clear_time` and `select_range` take
+  `{part_id, staff}` (`select_range` without staves: all the score's).
+  `Staves.of/1` of a score without parts yet is `{nil, :treble}` and
+  `{nil, :bass}`. Placing in the editor uses the first part's staff;
+  paste, lengthen and the tie-follow check use the event's own staff.
 - **PR 4c, gaps and engraving per staff:** `Gaps` (the empty staves of a
   bar come from the score's staves), `Fillers.silent_bar?/2` and
   `bar_silences/1`, `Engraving.Rests` (bar rests, empty staves) and

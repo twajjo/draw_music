@@ -59,6 +59,44 @@ defmodule DrawMusic.Music.StavesPerPartTest do
     assert starts[piano_note.id] == @quarter
   end
 
+  test "inserting time on the flute's staff moves the flute's music only", ctx do
+    flute_note = note(ctx.flute, 0, :quarter)
+    piano_note = note(ctx.piano, 0, :quarter)
+    score = score([flute_note, piano_note], ctx)
+
+    {:ok, moved} = Editing.insert_time(score, @ctx, 0, @quarter, {ctx.flute, :treble})
+
+    starts =
+      for e <- Timeline.flatten(moved, @ctx),
+          e.kind == :note,
+          into: %{},
+          do: {e.event.id, e.start}
+
+    assert starts[flute_note.id] == @quarter
+    assert starts[piano_note.id] == 0
+  end
+
+  test "the insert point is found among the given part's staff only", ctx do
+    score = score([note(ctx.piano, 0, :half)], ctx)
+
+    assert Editing.insert_point(score, @ctx, {ctx.piano, :treble}, @quarter) == 2 * @quarter
+    assert Editing.insert_point(score, @ctx, {ctx.flute, :treble}, @quarter) == @quarter
+  end
+
+  test "a range selects on every staff of the score, or on those given", ctx do
+    flute_note = note(ctx.flute, 0, :quarter)
+    piano_note = note(ctx.piano, 0, :quarter)
+    score = score([flute_note, piano_note], ctx)
+    ids = &MapSet.new/1
+
+    all = Editing.select_range(score, @ctx, 0, @quarter)
+    flute_only = Editing.select_range(score, @ctx, 0, @quarter, [{ctx.flute, :treble}])
+
+    assert MapSet.subset?(ids.([flute_note.id, piano_note.id]), ids.(all))
+    assert flute_note.id in flute_only
+    refute piano_note.id in flute_only
+  end
+
   defp entries(notes, ctx) do
     for e <- Timeline.flatten(score(notes, ctx), @ctx), e.kind == :note, do: e
   end

@@ -17,6 +17,7 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
     Pitch,
     Placement,
     Score,
+    Staves,
     Timeline
   }
 
@@ -160,7 +161,7 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
 
   # Music ending at the last bar line lands in a new bar after it.
   defp landing(score, ctx, target, start, true) do
-    at = Editing.insert_point(score, ctx, target.staff, start)
+    at = Editing.insert_point(score, ctx, staff_of(score, target), start)
 
     with {:ok, score} <- room_after(score, ctx, at) do
       {index, {bar_start, _capacity}} =
@@ -180,7 +181,7 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
   defp make_room(score, ctx, armed, target, start, true, lock) do
     ticks = Duration.ticks(armed.value, armed.dots)
     wall = MeasureLock.wall_at(lock, score, ctx, start)
-    Editing.insert_time(score, ctx, start, ticks, target.staff, wall)
+    Editing.insert_time(score, ctx, start, ticks, staff_of(score, target), wall)
   end
 
   defp non_neg(value) do
@@ -249,6 +250,10 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
       do: {:ok, score},
       else: Editing.append_measure(score, ctx)
   end
+
+  # The staff the pointer is on: of the first part, until the editor knows
+  # where each part's staves are (see `plans/parts-arrangements.md`, PR 9).
+  defp staff_of(score, %PlacementTarget{staff: kind}), do: {Staves.first_part_id(score), kind}
 
   defp start_of(score, ctx, %PlacementTarget{measure: measure, offset: offset}) do
     case Enum.at(Timeline.bars(score, ctx), measure) do
