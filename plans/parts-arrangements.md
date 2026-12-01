@@ -220,7 +220,7 @@ Each PR keeps a one-part grand score working exactly as today.
   part keeps the piano's range (A0–C8) until PR 10, when the list of
   instruments offered for parts (and their ranges) is decided. PR 5 is
   only staff crossing within a part.
-- **PR 5, notes cross only to their own part's staves (in review):**
+- **PR 5, notes cross only to their own part's staves (done, #119):**
   `StaffCrossing` keeps a moved note in its part: it crosses to the other
   staff only when its part has it (a grand part: treble ↔ bass); a note
   of a one-staff part stays on its staff, on ledger lines, however far it
@@ -228,3 +228,22 @@ Each PR keeps a one-part grand score working exactly as today.
   note whose part has no such staff. Joining a chord, finding a free
   voice and clearing rests under it look at its own part's staff only.
   `Editing.Pitches` passes the score's staves (`Staves.of/1`).
+- **Decided (2026-11-30): parts sit 10 staff spaces apart** (a grand
+  part's treble and bass stay 8 apart), so the eye groups each part's
+  staves.
+- **PR 6 is split:**
+- **PR 6-pre, refactor (in review):** `Engraving.Layout` (541 lines) splits,
+  moves only: the system header (clef, key and time signatures) to
+  `Engraving.Header`; staff lines, barlines and the brace to
+  `Engraving.SystemFrame`.
+- **PR 6a, staves stacked:** `Engraving.StaffStack` gives each of the
+  score's staves (`Staves.of/1`) its top y, top to bottom (8 spaces within
+  a part, 10 between parts); `Staff`'s functions take a staff's place
+  (kind and top) instead of the fixed grand staff; notes, rests, ledger
+  lines, header and staff lines draw on each staff where it sits;
+  barlines run through each part's staves and break between parts; the
+  system's height comes from the stack. The browser keeps the grand staff
+  until PR 9 (no multi-part score can be made before PR 10).
+- **PR 6b, clefs for every layout:** treble 8vb (G clef with an 8 below),
+  alto and tenor (C clef on the middle or fourth line): each kind's top
+  line, clef line and key-signature positions. Percussion stays in PR 16.

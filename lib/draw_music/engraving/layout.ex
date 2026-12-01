@@ -22,19 +22,16 @@ defmodule DrawMusic.Engraving.Layout do
 
   alias DrawMusic.Engraving.{
     Anchor,
-    Brace,
     Column,
     Engraved,
-    Glyph,
     Header,
     Item,
-    Line,
     MeasureGeometry,
     Notes,
     Rests,
-    Smufl,
     Staff,
     System,
+    SystemFrame,
     TempoMark,
     TempoRows,
     Tie
@@ -51,11 +48,6 @@ defmodule DrawMusic.Engraving.Layout do
   # The least room after a column's notehead (for dots and flags).
   @min_note_space 2.5
   @right_pad 1.0
-  @brace_gap 0.3
-  @clef_pad 0.8
-  @key_sign_gap 0.1
-  @key_signature_pad 0.7
-  @header_pad 1.0
   @tie_gap 0.1
   # A tie continued from the previous system starts this far before the
   # first note's measure content.
@@ -66,13 +58,6 @@ defmodule DrawMusic.Engraving.Layout do
   @clearance 1.0
   @system_gap 4.0
   @tie_offset 0.6
-
-  # Time signature digits sit on the second and fourth staff lines.
-  @numerator_line 1
-  @denominator_line 3
-  @digit_glyphs List.to_tuple(
-                  ~w(timeSig0 timeSig1 timeSig2 timeSig3 timeSig4 timeSig5 timeSig6 timeSig7 timeSig8 timeSig9)a
-                )
 
   @type option ::
           {:width, :infinity | number()} | {:spacing, number()} | {:marking, String.t() | nil}
@@ -182,33 +167,6 @@ defmodule DrawMusic.Engraving.Layout do
   defp away_from(:up), do: :down
   defp away_from(_stem_dir), do: :up
 
-  defp barline(x, thickness) do
-    %Line{role: :barline, x1: x, y1: 0, x2: x, y2: Staff.bottom(), thickness: thickness}
-  end
-
-  defp barline_items(%MeasureGeometry{index: last} = geom, last) do
-    thin = Smufl.default("thinBarlineThickness")
-    thick = Smufl.default("thickBarlineThickness")
-    separation = Smufl.default("thinThickBarlineSeparation")
-    right = geom.x + geom.width
-
-    [
-      barline(right - thick - separation - thin / 2, thin),
-      barline(right - thick / 2, thick)
-    ]
-  end
-
-  defp barline_items(geom, _last) do
-    thin = Smufl.default("thinBarlineThickness")
-    [barline(geom.x + geom.width - thin / 2, thin)]
-  end
-
-  # A thin bar line after each measure; a thin-thick final bar after the last.
-  defp barlines(geoms, last), do: Enum.flat_map(geoms, &barline_items(&1, last))
-
-  # The brace glyph is one staff tall; it is stretched to span the grand staff.
-  defp brace_width, do: Smufl.width(:brace) * Staff.bottom() / Staff.height()
-
   defp break(measures, :infinity, _ctx), do: [measures]
 
   defp break(measures, width, ctx) do
@@ -218,25 +176,11 @@ defmodule DrawMusic.Engraving.Layout do
         [[measure]]
 
       {_m, geom} = measure, [current | _done] = systems ->
-        used = header(ctx, length(systems) == 1).width + natural_width(current) + geom.width
+        used = Header.new(ctx, length(systems) == 1).width + natural_width(current) + geom.width
         add_measure(systems, measure, used, width)
     end)
     |> Enum.reverse()
   end
-
-  defp digit_items(glyphs, x, y) do
-    glyphs
-    |> Enum.map_reduce(x, fn glyph, x -> {glyph(:time, glyph, x, y), x + Smufl.width(glyph)} end)
-    |> elem(0)
-  end
-
-  defp digits(n) do
-    n
-    |> Integer.digits()
-    |> Enum.map(&elem(@digit_glyphs, &1))
-  end
-
-  defp digits_width(glyphs), do: Enum.sum_by(glyphs, &Smufl.width/1)
 
   defp end_place(system) do
     geom = List.last(system.measures)
@@ -248,54 +192,6 @@ defmodule DrawMusic.Engraving.Layout do
   end
 
   defp fill(natural, available, _last?), do: available / natural
-
-  defp glyph(role, glyph, x, y), do: %Glyph{role: role, glyph: glyph, x: x, y: y}
-
-  defp header(ctx, first?) do
-    line_x = brace_width() + @brace_gap
-    clef_x = line_x + @clef_pad
-
-    clefs = [
-      glyph(:clef, :gClef, clef_x, Staff.y(:treble, Staff.clef_step(:treble))),
-      glyph(:clef, :fClef, clef_x, Staff.y(:bass, Staff.clef_step(:bass)))
-    ]
-
-    key_x = clef_x + max(Smufl.width(:gClef), Smufl.width(:fClef)) + @clef_pad
-    {key, key_end} = key_signature(ctx.sf, key_x)
-    {time, time_end} = header_time(ctx, key_end, first?)
-
-    %Header{
-      items:
-        [
-          %Brace{x: 0, y1: 0, y2: Staff.bottom()},
-          barline(line_x, Smufl.default("thinBarlineThickness"))
-        ] ++ clefs ++ key ++ time,
-      line_x: line_x,
-      width: time_end + @header_pad
-    }
-  end
-
-  # Only the first system shows the time signature.
-  defp header_time(ctx, x, true = _first?), do: time_signature(ctx, x)
-  defp header_time(_ctx, x, false), do: {[], x}
-
-  defp key_glyph(sf) when sf > 0, do: :accidentalSharp
-  defp key_glyph(_sf), do: :accidentalFlat
-
-  defp key_signature(0, x), do: {[], x}
-
-  defp key_signature(sf, x) do
-    glyph = key_glyph(sf)
-    step = Smufl.width(glyph) + @key_sign_gap
-
-    items =
-      for staff <- [:treble, :bass],
-          {position, i} <- Enum.with_index(Staff.key_signature_steps(staff, sf)) do
-        glyph(:key, glyph, x + i * step, Staff.y(staff, position))
-      end
-
-    {items, x + abs(sf) * step + @key_signature_pad}
-  end
 
   # A measure at its natural width, x from its left edge: a column for each
   # moment something starts (and beat 1), each one gap after the room the
@@ -389,20 +285,11 @@ defmodule DrawMusic.Engraving.Layout do
     {List.update_at(systems, -1, &%{&1 | bottom: height}), height}
   end
 
-  defp staff_lines(x1, x2) do
-    thickness = Smufl.default("staffLineThickness")
-
-    for staff <- [:treble, :bass], line <- 0..Staff.height() do
-      y = Staff.top(staff) + line
-      %Line{role: :staff, x1: x1, y1: y, x2: x2, y2: y, thickness: thickness}
-    end
-  end
-
   defp stretch(:infinity, _header, _natural, _last?), do: 1.0
   defp stretch(width, header, natural, last?), do: fill(natural, width - header, last?)
 
   defp system(group, index, width, ctx, tied_in, last) do
-    header = header(ctx, index == 0)
+    header = Header.new(ctx, index == 0)
     natural = natural_width(group)
     {_m, last_geom} = List.last(group)
     factor = stretch(width, header.width, natural, last_geom.index == last)
@@ -436,7 +323,8 @@ defmodule DrawMusic.Engraving.Layout do
 
     items =
       header.items ++
-        staff_lines(header.line_x, system_width) ++ barlines(geoms, last) ++ note_items
+        SystemFrame.staff_lines(header.line_x, system_width) ++
+        SystemFrame.barlines(geoms, last) ++ note_items
 
     {%System{index: index, width: system_width, measures: geoms, items: items}, anchors}
   end
@@ -513,29 +401,5 @@ defmodule DrawMusic.Engraving.Layout do
     for {m, i} <- indexed, n <- m.notes, n.tie_to, measure_of[n.tie_to] == i + 1, reduce: %{} do
       acc -> Map.update(acc, i + 1, MapSet.new([n.tie_to]), &MapSet.put(&1, n.tie_to))
     end
-  end
-
-  defp time_signature(%Context{time_symbol: :common}, x), do: time_symbol(:timeSigCommon, x)
-  defp time_signature(%Context{time_symbol: :cut}, x), do: time_symbol(:timeSigCutCommon, x)
-
-  defp time_signature(ctx, x) do
-    numerator = digits(ctx.time_num)
-    denominator = digits(ctx.time_den)
-    width = max(digits_width(numerator), digits_width(denominator))
-
-    items =
-      for staff <- [:treble, :bass],
-          {glyphs, line} <- [{numerator, @numerator_line}, {denominator, @denominator_line}],
-          item <-
-            digit_items(glyphs, x + (width - digits_width(glyphs)) / 2, Staff.top(staff) + line) do
-        item
-      end
-
-    {items, x + width}
-  end
-
-  defp time_symbol(glyph, x) do
-    items = for staff <- [:treble, :bass], do: glyph(:time, glyph, x, Staff.middle(staff))
-    {items, x + Smufl.width(glyph)}
   end
 end
