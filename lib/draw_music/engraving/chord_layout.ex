@@ -12,7 +12,7 @@ defmodule DrawMusic.Engraving.ChordLayout do
   defstruct [:staff, :dir, :value, :glyph, :x, :top_y, :bottom_y, :items, :anchors]
 
   @type t :: %__MODULE__{
-          staff: :treble | :bass,
+          staff: DrawMusic.Engraving.StaffPlace.t(),
           dir: :up | :down,
           value: Duration.value(),
           glyph: atom(),

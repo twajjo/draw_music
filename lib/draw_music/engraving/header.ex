@@ -1,11 +1,12 @@
 defmodule DrawMusic.Engraving.Header do
   @moduledoc """
-  The start of a system: brace, clefs, key signature and (on the first
-  system) time signature. `line_x` is where the staff lines begin; `width`
+  The start of a system: brace, each staff's clef, key signature and (on
+  the first system) time signature, on the staves where the
+  `DrawMusic.Engraving.StaffStack` puts them. `line_x` is where the staff lines begin; `width`
   where the first measure does.
   """
 
-  alias DrawMusic.Engraving.{Brace, Glyph, Item, Smufl, Staff, SystemFrame}
+  alias DrawMusic.Engraving.{Brace, Glyph, Item, Smufl, Staff, StaffStack, SystemFrame}
   alias DrawMusic.Music.Context
 
   # Horizontal gaps, in staff spaces.
@@ -28,34 +29,40 @@ defmodule DrawMusic.Engraving.Header do
   @type t :: %__MODULE__{items: [Item.t()], line_x: float(), width: float()}
 
   @doc """
-  The header of a system in `ctx`'s key and meter: the brace, a bar line
-  where the staff lines begin, both clefs, the key signature, and on the
-  first system (`first?`) the time signature.
+  The header of a system in `ctx`'s key and meter, for the staves of
+  `staff_stack`: the brace, a bar line through all the staves where their
+  lines begin, each staff's clef, the key signature, and on the first
+  system (`first?`) the time signature.
   """
-  @spec new(Context.t(), boolean()) :: t()
-  def new(ctx, first?) do
+  @spec new(Context.t(), boolean(), StaffStack.t()) :: t()
+  def new(ctx, first?, staff_stack) do
     line_x = SystemFrame.brace_width() + @brace_gap
     clef_x = line_x + @clef_pad
+    bottom = StaffStack.bottom(staff_stack)
 
-    clefs = [
-      glyph(:clef, :gClef, clef_x, Staff.y(:treble, Staff.clef_step(:treble))),
-      glyph(:clef, :fClef, clef_x, Staff.y(:bass, Staff.clef_step(:bass)))
-    ]
+    clefs =
+      for %{staff: {_part_id, kind}} = place <- staff_stack do
+        glyph(:clef, clef_glyph(kind), clef_x, Staff.y(place, Staff.clef_step(place)))
+      end
 
-    key_x = clef_x + max(Smufl.width(:gClef), Smufl.width(:fClef)) + @clef_pad
-    {key, key_end} = key_signature(ctx.sf, key_x)
-    {time, time_end} = header_time(ctx, key_end, first?)
+    key_x = clef_x + Enum.max(Enum.map(clefs, &Smufl.width(&1.glyph))) + @clef_pad
+    {key, key_end} = key_signature(ctx.sf, key_x, staff_stack)
+    {time, time_end} = header_time(ctx, key_end, first?, staff_stack)
 
     %__MODULE__{
       items:
         [
-          %Brace{x: 0, y1: 0, y2: Staff.bottom()},
-          SystemFrame.barline(line_x, Smufl.default("thinBarlineThickness"))
+          %Brace{x: 0, y1: 0, y2: bottom},
+          SystemFrame.barline(line_x, Smufl.default("thinBarlineThickness"), {0, bottom})
         ] ++ clefs ++ key ++ time,
       line_x: line_x,
       width: time_end + @header_pad
     }
   end
+
+  # The clef each kind of staff opens with.
+  defp clef_glyph(:treble), do: :gClef
+  defp clef_glyph(:bass), do: :fClef
 
   defp digit_items(glyphs, x, y) do
     glyphs
@@ -74,48 +81,53 @@ defmodule DrawMusic.Engraving.Header do
   defp glyph(role, glyph, x, y), do: %Glyph{role: role, glyph: glyph, x: x, y: y}
 
   # Only the first system shows the time signature.
-  defp header_time(ctx, x, true = _first?), do: time_signature(ctx, x)
-  defp header_time(_ctx, x, false), do: {[], x}
+  defp header_time(ctx, x, true = _first?, staff_stack), do: time_signature(ctx, x, staff_stack)
+  defp header_time(_ctx, x, false, _staff_stack), do: {[], x}
 
   defp key_glyph(sf) when sf > 0, do: :accidentalSharp
   defp key_glyph(_sf), do: :accidentalFlat
 
-  defp key_signature(0, x), do: {[], x}
+  defp key_signature(0, x, _staff_stack), do: {[], x}
 
-  defp key_signature(sf, x) do
+  defp key_signature(sf, x, staff_stack) do
     glyph = key_glyph(sf)
     step = Smufl.width(glyph) + @key_sign_gap
 
     items =
-      for staff <- [:treble, :bass],
-          {position, i} <- Enum.with_index(Staff.key_signature_steps(staff, sf)) do
-        glyph(:key, glyph, x + i * step, Staff.y(staff, position))
+      for place <- staff_stack,
+          {position, i} <- Enum.with_index(Staff.key_signature_steps(place, sf)) do
+        glyph(:key, glyph, x + i * step, Staff.y(place, position))
       end
 
     {items, x + abs(sf) * step + @key_signature_pad}
   end
 
-  defp time_signature(%Context{time_symbol: :common}, x), do: time_symbol(:timeSigCommon, x)
-  defp time_signature(%Context{time_symbol: :cut}, x), do: time_symbol(:timeSigCutCommon, x)
+  defp time_signature(%Context{time_symbol: :common}, x, staff_stack) do
+    time_symbol(:timeSigCommon, x, staff_stack)
+  end
 
-  defp time_signature(ctx, x) do
+  defp time_signature(%Context{time_symbol: :cut}, x, staff_stack) do
+    time_symbol(:timeSigCutCommon, x, staff_stack)
+  end
+
+  defp time_signature(ctx, x, staff_stack) do
     numerator = digits(ctx.time_num)
     denominator = digits(ctx.time_den)
     width = max(digits_width(numerator), digits_width(denominator))
 
     items =
-      for staff <- [:treble, :bass],
+      for place <- staff_stack,
           {glyphs, line} <- [{numerator, @numerator_line}, {denominator, @denominator_line}],
           item <-
-            digit_items(glyphs, x + (width - digits_width(glyphs)) / 2, Staff.top(staff) + line) do
+            digit_items(glyphs, x + (width - digits_width(glyphs)) / 2, Staff.top(place) + line) do
         item
       end
 
     {items, x + width}
   end
 
-  defp time_symbol(glyph, x) do
-    items = for staff <- [:treble, :bass], do: glyph(:time, glyph, x, Staff.middle(staff))
+  defp time_symbol(glyph, x, staff_stack) do
+    items = for place <- staff_stack, do: glyph(:time, glyph, x, Staff.middle(place))
     {items, x + Smufl.width(glyph)}
   end
 end

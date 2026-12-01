@@ -29,7 +29,7 @@ defmodule DrawMusic.Engraving.Layout do
     MeasureGeometry,
     Notes,
     Rests,
-    Staff,
+    StaffStack,
     System,
     SystemFrame,
     TempoMark,
@@ -76,7 +76,7 @@ defmodule DrawMusic.Engraving.Layout do
     scale = Keyword.get(opts, :spacing, @spacing) / Duration.ppq()
     last = length(score.measures) - 1
     tied_in = tied_in(score)
-    staves = Staves.of(score)
+    staff_stack = score |> Staves.of() |> StaffStack.new()
 
     # Each measure at its natural width; systems place and stretch them.
     measures =
@@ -84,7 +84,7 @@ defmodule DrawMusic.Engraving.Layout do
       |> Enum.zip(Timeline.bars(score, ctx))
       |> Enum.with_index()
       |> Enum.map(fn {{measure, {start, capacity}}, index} ->
-        {measure, natural_geometry(measure, index, {start, capacity}, scale, staves)}
+        {measure, natural_geometry(measure, index, {start, capacity}, scale, staff_stack)}
       end)
 
     {systems, anchors} =
@@ -176,7 +176,8 @@ defmodule DrawMusic.Engraving.Layout do
         [[measure]]
 
       {_m, geom} = measure, [current | _done] = systems ->
-        used = Header.new(ctx, length(systems) == 1).width + natural_width(current) + geom.width
+        header = Header.new(ctx, length(systems) == 1, geom.stack)
+        used = header.width + natural_width(current) + geom.width
         add_measure(systems, measure, used, width)
     end)
     |> Enum.reverse()
@@ -196,7 +197,7 @@ defmodule DrawMusic.Engraving.Layout do
   # A measure at its natural width, x from its left edge: a column for each
   # moment something starts (and beat 1), each one gap after the room the
   # previous one needs.
-  defp natural_geometry(measure, index, {start, capacity}, scale, staves) do
+  defp natural_geometry(measure, index, {start, capacity}, scale, staff_stack) do
     starts =
       [{0, nil} | Enum.map(measure.notes ++ measure.rests, &{&1.offset, &1.staff})]
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
@@ -233,8 +234,12 @@ defmodule DrawMusic.Engraving.Layout do
       gap: @insert_gap,
       columns: columns,
       bar_rests:
-        for({_part_id, kind} <- Rests.bar_rest_staves(measure, capacity, staves), do: kind),
-      staves: staves
+        for(
+          {_part_id, kind} <-
+            Rests.bar_rest_staves(measure, capacity, StaffStack.staves(staff_stack)),
+          do: kind
+        ),
+      stack: staff_stack
     }
   end
 
@@ -262,8 +267,8 @@ defmodule DrawMusic.Engraving.Layout do
     end
   end
 
-  # Each system gets room above and below for whatever sticks out of the
-  # grand staff.
+  # Each system gets room above and below for whatever sticks out of its
+  # staves.
   # Each system's band runs from where the one above ended to past its gap;
   # the last one's ends with its own ink, at the page's height.
   defp stack(systems) do
@@ -274,10 +279,11 @@ defmodule DrawMusic.Engraving.Layout do
           |> Enum.flat_map(&Item.y_range/1)
           |> Enum.min_max()
 
+        staves_bottom = StaffStack.bottom(hd(system.measures).stack)
         above = max(@margin, -top + @clearance)
-        below = max(@margin, bottom - Staff.bottom() + @clearance)
+        below = max(@margin, bottom - staves_bottom + @clearance)
         system_y = y + above
-        next = system_y + Staff.bottom() + below + @system_gap
+        next = system_y + staves_bottom + below + @system_gap
         {%{system | y: system_y, top: y, bottom: next}, next}
       end)
 
@@ -288,8 +294,9 @@ defmodule DrawMusic.Engraving.Layout do
   defp stretch(:infinity, _header, _natural, _last?), do: 1.0
   defp stretch(width, header, natural, last?), do: fill(natural, width - header, last?)
 
-  defp system(group, index, width, ctx, tied_in, last) do
-    header = Header.new(ctx, index == 0)
+  defp system([{_m, first_geom} | _] = group, index, width, ctx, tied_in, last) do
+    staff_stack = first_geom.stack
+    header = Header.new(ctx, index == 0, staff_stack)
     natural = natural_width(group)
     {_m, last_geom} = List.last(group)
     factor = stretch(width, header.width, natural, last_geom.index == last)
@@ -323,8 +330,8 @@ defmodule DrawMusic.Engraving.Layout do
 
     items =
       header.items ++
-        SystemFrame.staff_lines(header.line_x, system_width) ++
-        SystemFrame.barlines(geoms, last) ++ note_items
+        SystemFrame.staff_lines(header.line_x, system_width, staff_stack) ++
+        SystemFrame.barlines(geoms, last, staff_stack) ++ note_items
 
     {%System{index: index, width: system_width, measures: geoms, items: items}, anchors}
   end

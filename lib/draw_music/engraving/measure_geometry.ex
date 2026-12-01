@@ -13,13 +13,13 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
   per tick). `bar_rests` are the staves drawn as one whole rest centred in
   the bar (`DrawMusic.Engraving.Rests.bar_rest_staves/2`), by kind.
 
-  `staves` are the score's staves (`DrawMusic.Music.Staves`), which the
-  engraver lays out per staff; they stay on the server.
+  `stack` is where the score's staves sit (`DrawMusic.Engraving.StaffStack`),
+  which the engraver draws each staff by; it stays on the server.
   """
 
   alias DrawMusic.Engraving.Column
 
-  @derive {Jason.Encoder, except: [:staves]}
+  @derive {Jason.Encoder, except: [:stack]}
   @enforce_keys [
     :index,
     :x,
@@ -44,7 +44,7 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
     :gap,
     :columns,
     bar_rests: [],
-    staves: []
+    stack: []
   ]
 
   @type t :: %__MODULE__{
@@ -59,7 +59,7 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
           gap: float(),
           columns: [Column.t()],
           bar_rests: [DrawMusic.Music.Note.staff()],
-          staves: [DrawMusic.Music.Staves.t()]
+          stack: DrawMusic.Engraving.StaffStack.t()
         }
 
   @doc "Ticks into the measure at `x` (in a gap: the next column's offset)."

@@ -21,7 +21,8 @@ defmodule DrawMusic.Engraving.Notes do
     MeasureGeometry,
     Rests,
     Smufl,
-    Staff
+    Staff,
+    StaffStack
   }
 
   alias DrawMusic.Music.{
@@ -209,11 +210,12 @@ defmodule DrawMusic.Engraving.Notes do
     }
   end
 
-  defp chord([first | _] = notes, {_part_id, staff, _voice, offset}, dir, geom, accidentals) do
+  defp chord([first | _] = notes, {part_id, staff, _voice, offset}, dir, geom, accidentals) do
+    place = StaffStack.place(geom.stack, {part_id, staff})
     glyph = notehead(first.value)
     width = Smufl.width(glyph)
     x = MeasureGeometry.x_at(geom, offset)
-    heads = heads(notes, staff, dir, x, width)
+    heads = heads(notes, place, dir, x, width)
 
     {left, rightmost} =
       heads
@@ -224,7 +226,7 @@ defmodule DrawMusic.Engraving.Notes do
     {top_y, bottom_y} = Enum.min_max(Enum.map(heads, & &1.y))
 
     %ChordLayout{
-      staff: staff,
+      staff: place,
       dir: dir,
       value: first.value,
       glyph: glyph,
@@ -233,7 +235,7 @@ defmodule DrawMusic.Engraving.Notes do
       bottom_y: bottom_y,
       items:
         Enum.map(heads, &notehead(&1, glyph, staff, accidentals)) ++
-          ledgers(heads, staff, left, right) ++
+          ledgers(heads, place, left, right) ++
           dots(heads, right) ++ accidentals(heads, left, accidentals),
       anchors:
         for(h <- heads, do: {h.note.id, %Anchor{x0: h.x, x1: h.x + width, y: h.y, dir: dir}})
@@ -283,7 +285,7 @@ defmodule DrawMusic.Engraving.Notes do
 
   # Walking from the stem's base, a note a second above (stem up) or below
   # (stem down) an unmoved note moves across the stem.
-  defp heads(notes, staff, dir, x, width) do
+  defp heads(notes, place, dir, x, width) do
     notes
     |> Enum.sort_by(& &1.step, from_stem_base(dir))
     |> Enum.map_reduce(nil, fn note, previous ->
@@ -292,7 +294,7 @@ defmodule DrawMusic.Engraving.Notes do
       head = %Head{
         note: note,
         x: x + shift(moved, dir, width),
-        y: Staff.y(staff, note.step),
+        y: Staff.y(place, note.step),
         moved: moved
       }
 
@@ -301,15 +303,15 @@ defmodule DrawMusic.Engraving.Notes do
     |> elem(0)
   end
 
-  defp ledgers(heads, staff, left, right) do
+  defp ledgers(heads, place, left, right) do
     extension = Smufl.default("legerLineExtension")
     thickness = Smufl.default("legerLineThickness")
 
     heads
-    |> Enum.flat_map(&Staff.ledger_steps(staff, &1.note.step))
+    |> Enum.flat_map(&Staff.ledger_steps(place, &1.note.step))
     |> Enum.uniq()
     |> Enum.map(fn step ->
-      y = Staff.y(staff, step)
+      y = Staff.y(place, step)
       line(:ledger, left - extension, y, right + extension, y, thickness)
     end)
   end
