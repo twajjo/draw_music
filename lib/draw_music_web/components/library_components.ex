@@ -1,7 +1,8 @@
 defmodule DrawMusicWeb.LibraryComponents do
   @moduledoc """
   Pieces of the composition library: a composition's row with its keys and
-  versions, and links to versions.
+  versions, how versions are named and linked to, and the score settings
+  fields. The editor's menu of versions is `DrawMusicWeb.VersionPicker`.
   """
 
   use DrawMusicWeb, :verified_routes
@@ -12,8 +13,24 @@ defmodule DrawMusicWeb.LibraryComponents do
   alias DrawMusic.Library.{Arrangement, Key, Version}
   alias DrawMusic.Music.{Context, TempoMarking}
   alias DrawMusic.Samples
-  alias DrawMusicWeb.Dropdown
   alias DrawMusicWeb.EditorSupport.Settings
+
+  @doc """
+  A key's versions by arrangement, each group with the arrangement's name,
+  or nil when the key has only the one arrangement (it needs no name).
+  """
+  @spec arrangement_groups(Key.t()) :: [{String.t() | nil, [Version.t()]}]
+  def arrangement_groups(key) do
+    case Key.by_arrangement(key) do
+      [{_only, versions}] ->
+        [{nil, versions}]
+
+      groups ->
+        Enum.map(groups, fn {arrangement, versions} ->
+          {Arrangement.name(arrangement), versions}
+        end)
+    end
+  end
 
   @doc """
   A composition's details: its name, subtitle, credits and notes. They
@@ -351,59 +368,18 @@ defmodule DrawMusicWeb.LibraryComponents do
   end
 
   @doc """
-  A menu of all versions of a composition, in every key, marking the
-  current one. A key with several arrangements lists each under its name.
+  Every version of a composition as `{key, where it is kept, version}`:
+  the key's name, and in a key with several arrangements the
+  arrangement's too ("C major · Flute").
   """
-  attr :id, :string, required: true
-  attr :composition, :map, required: true
-  attr :version, :map, required: true, doc: "the version being shown, with its key"
-  @spec version_picker(map()) :: Phoenix.LiveView.Rendered.t()
-  def version_picker(assigns) do
-    ~H"""
-    <Dropdown.dropdown id={@id} class="dropdown-end">
-      <:summary class="btn btn-sm">
-        {current_where(@composition, @version)} · v{@version.number}
-        <.icon name="hero-chevron-down" class="size-4" />
-      </:summary>
-      <ul class="dropdown-content z-20 mt-1 w-64 rounded-box border border-base-300 bg-base-100 p-2 shadow-lg">
-        <li :for={key <- @composition.keys} class="py-1">
-          <p class="px-2 text-xs font-semibold uppercase opacity-60">{Key.name(key)}</p>
-          <div :for={{name, versions} <- arrangement_groups(key)}>
-            <p :if={name} class="px-2 pt-1 text-xs opacity-60">{name}</p>
-            <.picker_link
-              :for={version <- versions}
-              id={"#{@id}-#{version.id}"}
-              navigate={version_path(@composition.id, key, version)}
-              version={version}
-              current?={version.id == @version.id}
-              nested?={name != nil}
-            />
-          </div>
-        </li>
-      </ul>
-    </Dropdown.dropdown>
-    """
-  end
-
-  # A key's versions by arrangement, each group with the arrangement's
-  # name, or nil when the key has only the one arrangement.
-  defp arrangement_groups(key) do
-    case Key.by_arrangement(key) do
-      [{_only, versions}] ->
-        [{nil, versions}]
-
-      groups ->
-        Enum.map(groups, fn {arrangement, versions} ->
-          {Arrangement.name(arrangement), versions}
-        end)
+  @spec version_entries(DrawMusic.Library.Composition.t()) ::
+          [{Key.t(), String.t(), Version.t()}]
+  def version_entries(composition) do
+    for key <- composition.keys,
+        {name, versions} <- arrangement_groups(key),
+        version <- versions do
+      {key, where(key, name), version}
     end
-  end
-
-  # Where the shown version is kept, as `version_entries/1` names it.
-  defp current_where(composition, version) do
-    Enum.find_value(version_entries(composition), Key.name(version.key), fn {_key, where, entry} ->
-      entry.id == version.id && where
-    end)
   end
 
   defp delete_question(composition, _where, _version, true = _only?) do
@@ -429,30 +405,6 @@ defmodule DrawMusicWeb.LibraryComponents do
   defp locked_time("common"), do: {4, 4}
   defp locked_time("cut"), do: {2, 2}
   defp locked_time(_numbers), do: nil
-
-  # One version in the picker: its number and label, the current one marked.
-  attr :id, :string, required: true
-  attr :navigate, :string, required: true
-  attr :version, :map, required: true
-  attr :current?, :boolean, required: true
-  attr :nested?, :boolean, required: true, doc: "under an arrangement's name"
-
-  defp picker_link(assigns) do
-    ~H"""
-    <.link
-      id={@id}
-      navigate={@navigate}
-      aria-current={if(@current?, do: "page")}
-      class={[
-        "block rounded px-2 py-1 text-sm transition-colors hover:bg-base-200",
-        @nested? && "pl-4",
-        @current? && "font-semibold text-primary"
-      ]}
-    >
-      v{@version.number}<span :if={@version.label} class="opacity-60"> · {@version.label}</span>
-    </.link>
-    """
-  end
 
   # A marking's words as "Printed in" options, e.g. {"German: Schnell", "Schnell"}.
   defp printed_options(marking) do
@@ -481,16 +433,6 @@ defmodule DrawMusicWeb.LibraryComponents do
 
   defp version_count(composition) do
     Enum.reduce(composition.keys, 0, &(length(&1.versions) + &2))
-  end
-
-  # Every version as {key, where it is kept, version}: the key's name, and
-  # in a key with several arrangements the arrangement's ("C major · Flute").
-  defp version_entries(composition) do
-    for key <- composition.keys,
-        {name, versions} <- arrangement_groups(key),
-        version <- versions do
-      {key, where(key, name), version}
-    end
   end
 
   defp where(key, nil = _arrangement_name), do: Key.name(key)

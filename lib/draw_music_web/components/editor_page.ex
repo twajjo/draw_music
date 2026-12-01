@@ -9,7 +9,9 @@ defmodule DrawMusicWeb.EditorPage do
   use DrawMusicWeb, :html
 
   import DrawMusicWeb.LibraryComponents,
-    only: [credits: 1, details_button: 1, version_picker: 1, version_path: 3]
+    only: [credits: 1, details_button: 1, version_path: 3]
+
+  import DrawMusicWeb.VersionPicker, only: [version_picker: 1]
 
   alias DrawMusic.Samples
   alias DrawMusicWeb.DetailsDialog
