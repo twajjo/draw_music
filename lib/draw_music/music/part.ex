@@ -14,7 +14,10 @@ defmodule DrawMusic.Music.Part do
 
   alias DrawMusic.Samples
 
-  @layouts [:grand, :treble, :bass, :treble_8vb, :alto, :tenor, :percussion]
+  # The kinds of staff a part can be written on; a layout is one of them,
+  # or the grand staff (a treble and a bass staff braced).
+  @staff_kinds [:treble, :bass, :treble_8vb, :alto, :tenor, :percussion]
+  @layouts [:grand | @staff_kinds]
   @max_program 127
   @max_name_length 60
 
@@ -26,7 +29,8 @@ defmodule DrawMusic.Music.Part do
     field :layout, Ecto.Enum, values: @layouts
   end
 
-  @type layout() :: :grand | :treble | :bass | :treble_8vb | :alto | :tenor | :percussion
+  @type staff_kind() :: :treble | :bass | :treble_8vb | :alto | :tenor | :percussion
+  @type layout() :: :grand | staff_kind()
   @type t() :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
           name: String.t() | nil,
@@ -78,12 +82,16 @@ defmodule DrawMusic.Music.Part do
     end)
   end
 
+  @doc "The kinds of staff a note or rest can be on."
+  @spec staff_kinds() :: [staff_kind()]
+  def staff_kinds, do: @staff_kinds
+
   @doc """
   The staves a part is written on, top to bottom: a grand staff's treble
   and bass, or the one staff of any other layout (named after it).
   """
-  @spec staves(t() | layout()) :: [layout()]
+  @spec staves(t() | layout()) :: [staff_kind()]
   def staves(%__MODULE__{layout: layout}), do: staves(layout)
   def staves(:grand), do: [:treble, :bass]
-  def staves(layout) when layout in @layouts, do: [layout]
+  def staves(layout) when layout in @staff_kinds, do: [layout]
 end

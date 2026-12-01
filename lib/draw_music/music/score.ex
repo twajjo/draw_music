@@ -6,7 +6,8 @@ defmodule DrawMusic.Music.Score do
   version (see `DrawMusic.Music.Context`).
 
   A score saved before parts has none; `with_parts/2` gives it its one
-  grand part (see `plans/parts-arrangements.md`).
+  grand part, and puts its notes and rests in it (see
+  `plans/parts-arrangements.md`).
   """
 
   use Ecto.Schema
@@ -40,13 +41,28 @@ defmodule DrawMusic.Music.Score do
   end
 
   @doc """
-  The score with parts: one without any gets one grand part on
-  `instrument`; one that has parts is left as it is.
+  The score with parts, and every note and rest in one: a score without
+  parts gets one grand part on `instrument`, and a note or rest without a
+  part (saved before parts) goes in the first part.
   """
   @spec with_parts(t(), 0..127) :: t()
   def with_parts(%__MODULE__{parts: []} = score, instrument) do
-    %{score | parts: [Part.grand(instrument)]}
+    with_parts(%{score | parts: [Part.grand(instrument)]}, instrument)
   end
 
-  def with_parts(%__MODULE__{} = score, _instrument), do: score
+  def with_parts(%__MODULE__{parts: [%Part{id: first} | _others]} = score, _instrument) do
+    measures =
+      Enum.map(score.measures, fn measure ->
+        %{
+          measure
+          | notes: Enum.map(measure.notes, &in_part(&1, first)),
+            rests: Enum.map(measure.rests, &in_part(&1, first))
+        }
+      end)
+
+    %{score | measures: measures}
+  end
+
+  defp in_part(%{part_id: nil} = event, part_id), do: %{event | part_id: part_id}
+  defp in_part(event, _part_id), do: event
 end
