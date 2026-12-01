@@ -131,11 +131,30 @@ Each PR keeps a one-part grand score working exactly as today.
   others are at `/compositions/:id/:key/:slug/v/:number`. A short address
   from before still finds a version whose number is the only one in its
   key. PR 2 is split: 2a (this) and 2b.
-- **PR 2a, numbers and addresses (in review, #108):** a migration adds the slug
+- **PR 2a, numbers and addresses (done, #108):** a migration adds the slug
   (backfilled from the part names) and makes numbers unique per
   arrangement; `get_version_by_number!/5`, the arrangement routes,
   `version_path/3` given a version; new versions numbered in their
   arrangement, and a moved version given its next number there.
-- **PR 2b (next):** `save_in_arrangement/5`, the delete rules, the
-  composition list and version picker grouped key → arrangement → versions
-  (until then, two arrangements' v1s look alike in the list).
+- **Decided (2026-11-30):** an arrangement's name is shown only where it
+  tells versions apart: a key with just one arrangement looks as it did
+  before arrangements; a key with several shows each one's name (list:
+  "C major · Flute · v1"; picker: a sub-heading per arrangement under its
+  key). Deleting an arrangement's last version removes the arrangement,
+  then an empty key; the composition's very last version still can't go.
+  A removed arrangement's slug may be given out again.
+- **PR 2b is split into 2b-i and 2b-ii.**
+- **Refactor (done, #110):** the arrangement helpers moved to
+  `DrawMusic.Library.Arrangements`, keeping `library.ex` under 500 lines.
+- **PR 2b-i, saving and deleting by arrangement (in review):**
+  `save_in_arrangement/5` (scope, composition, key attrs, parts, version
+  attrs) replaces `save_in_key/4`; the arrangement is found or made by
+  its parts' signature. Its callers (a key change in the editor, a MIDI
+  import as a new version) pass one grand part on the version's
+  instrument until parts can be edited. `delete_version/2` cascades
+  version → arrangement → key, refusing the composition's last version.
+- **PR 2b-ii, the list and picker grouped by arrangement:** keys preload
+  their arrangements (in the order they were made) with their versions;
+  the composition row and version picker group by them, naming an
+  arrangement only in a key that has several; the delete question names
+  it too.
