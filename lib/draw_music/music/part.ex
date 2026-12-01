@@ -77,4 +77,13 @@ defmodule DrawMusic.Music.Part do
       "#{instrument}:#{layout}"
     end)
   end
+
+  @doc """
+  The staves a part is written on, top to bottom: a grand staff's treble
+  and bass, or the one staff of any other layout (named after it).
+  """
+  @spec staves(t() | layout()) :: [layout()]
+  def staves(%__MODULE__{layout: layout}), do: staves(layout)
+  def staves(:grand), do: [:treble, :bass]
+  def staves(layout) when layout in @layouts, do: [layout]
 end

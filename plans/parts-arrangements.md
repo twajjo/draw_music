@@ -161,4 +161,26 @@ Each PR keeps a one-part grand score working exactly as today.
   arrangement only in a key that has several. Milestone A is then done.
 - **PR 2b-ii (done, #112).** Refactor next: the version picker moves to
   `DrawMusicWeb.VersionPicker` (`library_components.ex` was at 498 lines).
-- **PR 3 (next):** milestone B starts.
+- **Refactor (done, #113).**
+- **Decided (2026-11-30): the score owns the parts.** `Score.parts` holds
+  the version's parts (with the ids its notes will point to, PR 4); they
+  travel with the score through drafts, undo and the clipboard. The
+  arrangement is found from their signature on save and keeps its own
+  copy only for naming and grouping. A score saved before parts has none:
+  it gets one grand part on the version's instrument when it is read or
+  written, and keeps it once saved (no data migration). In PR 4 a note
+  with no part id belongs to the first part.
+- **PR 3, parts on the score (in review):**
+  - `Score`: `embeds_many :parts`; `Score.with_parts/2` (score,
+    instrument) gives a score without parts one grand part on that
+    instrument, and leaves one with parts alone.
+  - `Part.staves/1`: the staves a layout has (grand: treble and bass;
+    every other layout: its one staff).
+  - `Version.changeset/2` fills the score's parts from the instrument;
+    until parts can be edited, a score's single grand part follows the
+    version's instrument (name too).
+  - `Library` fills them on read (`get_version!`, `get_latest_version!`,
+    `get_version_by_number!`); the editor's blank draft gets them too.
+  - `Editing.Time` (insert/delete time) keeps the score's parts when it
+    rebuilds the measures.
+  - Nothing reads the parts yet; behaviour is unchanged.
