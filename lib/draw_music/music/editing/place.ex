@@ -15,6 +15,7 @@ defmodule DrawMusic.Music.Editing.Place do
     Placement,
     Rest,
     Score,
+    Staves,
     Timeline
   }
 
@@ -28,6 +29,8 @@ defmodule DrawMusic.Music.Editing.Place do
   @spec place_chord(Score.t(), Context.t(), non_neg_integer(), Placement.t(), [{integer(), -2..2}]) ::
           {:ok, Score.t(), [Editing.id()]} | {:error, Editing.reason()}
   def place_chord(%Score{} = score, %Context{} = ctx, index, %Placement{} = placement, pitches) do
+    placement = in_part(placement, score)
+
     build = fn voice ->
       Enum.map(pitches, fn {step, alter} -> new_note(placement, voice, step, alter) end)
     end
@@ -44,6 +47,8 @@ defmodule DrawMusic.Music.Editing.Place do
   @spec place_note(Score.t(), Context.t(), non_neg_integer(), Placement.t()) ::
           {:ok, Score.t(), Editing.id()} | {:error, Editing.reason()}
   def place_note(%Score{} = score, %Context{} = ctx, index, %Placement{} = placement) do
+    placement = in_part(placement, score)
+
     build = fn voice ->
       [new_note(placement, voice, placement.step, placement.alter)]
     end
@@ -57,6 +62,8 @@ defmodule DrawMusic.Music.Editing.Place do
   @spec place_rest(Score.t(), Context.t(), non_neg_integer(), Placement.t()) ::
           {:ok, Score.t(), Editing.id()} | {:error, Editing.reason()}
   def place_rest(%Score{} = score, %Context{} = ctx, index, %Placement{} = placement) do
+    placement = in_part(placement, score)
+
     build = fn voice ->
       [Rest.from(placement, id: Ecto.UUID.generate(), voice: voice)]
     end
@@ -72,6 +79,13 @@ defmodule DrawMusic.Music.Editing.Place do
     to = Enum.max(Enum.map(new_entries, &Entry.end_tick/1))
     Time.clear_span(entries, [first.event.staff], first.start, to)
   end
+
+  # A placement without a part goes on the score's first part.
+  defp in_part(%Placement{part_id: nil} = placement, score) do
+    %{placement | part_id: Staves.first_part_id(score)}
+  end
+
+  defp in_part(%Placement{} = placement, _score), do: placement
 
   # The tick where `event` starts in bar `index`. It must fit in the bar, or,
   # placed to cross bar lines (`cross?`), just start inside it.

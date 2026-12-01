@@ -3,9 +3,11 @@ defmodule DrawMusic.Music.Note do
   A note in a measure. `offset` is ticks from the start of its measure;
   `step` and `alter` give the written pitch (see `DrawMusic.Music.Pitch`).
 
-  Each staff holds up to four `voice`s: independent rhythmic lines that may
-  overlap (e.g. a quarter note in voice 1 against two eighths in voice 2).
-  Within one voice, notes with the same offset and length form a chord.
+  A note is on one staff (`staff`) of one part (`part_id`, see
+  `DrawMusic.Music.Staves`). Each staff holds up to four `voice`s:
+  independent rhythmic lines that may overlap (e.g. a quarter note in
+  voice 1 against two eighths in voice 2). Within one voice, notes with
+  the same offset and length form a chord.
 
   `tie_to` is the id of the next note in a tie; it always points forward in
   time to a note of the same pitch that starts exactly where this one ends.
@@ -14,16 +16,17 @@ defmodule DrawMusic.Music.Note do
   use Ecto.Schema
   import Ecto.Changeset
 
-  alias DrawMusic.Music.{Duration, Pitch}
+  alias DrawMusic.Music.{Duration, Part, Pitch}
 
   @voices 1..4
 
   # Where an event is and how long: what `from/2` takes from its source.
-  @position [:staff, :voice, :offset, :value, :dots]
+  @position [:part_id, :staff, :voice, :offset, :value, :dots]
 
   @primary_key {:id, :binary_id, autogenerate: true}
   embedded_schema do
-    field :staff, Ecto.Enum, values: [:treble, :bass]
+    field :part_id, :binary_id
+    field :staff, Ecto.Enum, values: Part.staff_kinds()
     field :voice, :integer, default: 1
     field :offset, :integer
     field :value, Ecto.Enum, values: Duration.values()
@@ -33,14 +36,15 @@ defmodule DrawMusic.Music.Note do
     field :tie_to, :binary_id
   end
 
-  @typedoc "A staff of the grand staff."
-  @type staff :: :treble | :bass
+  @typedoc "The kind of staff an event is on, within its part."
+  @type staff :: Part.staff_kind()
 
   @typedoc "One of a staff's independent rhythmic lines; matches `voices/0`."
   @type voice :: 1..4
 
   @type t :: %__MODULE__{
           id: Ecto.UUID.t() | nil,
+          part_id: Ecto.UUID.t() | nil,
           staff: staff(),
           voice: voice(),
           offset: non_neg_integer(),
@@ -54,7 +58,7 @@ defmodule DrawMusic.Music.Note do
   @spec changeset(t(), map()) :: Ecto.Changeset.t()
   def changeset(note, attrs) do
     note
-    |> cast(attrs, [:id, :staff, :voice, :offset, :value, :dots, :step, :alter, :tie_to])
+    |> cast(attrs, [:id, :part_id, :staff, :voice, :offset, :value, :dots, :step, :alter, :tie_to])
     |> validate_required([:staff, :voice, :offset, :value, :dots, :step, :alter])
     |> validate_inclusion(:voice, @voices)
     |> validate_number(:offset, greater_than_or_equal_to: 0)
@@ -64,9 +68,9 @@ defmodule DrawMusic.Music.Note do
   end
 
   @doc """
-  A note where `source` is (a placement, note or rest): its staff, voice,
-  offset, value and dots, with `fields` on top (the id, step and alter at
-  least).
+  A note where `source` is (a placement, note or rest): its part, staff,
+  voice, offset, value and dots, with `fields` on top (the id, step and
+  alter at least).
   """
   @spec from(map(), map() | keyword()) :: t()
   def from(source, fields) do

@@ -7,7 +7,7 @@ defmodule DrawMusic.Music.Fillers do
   rests the user placed or edited are kept like notes.
   """
 
-  alias DrawMusic.Music.{Context, Entry, Gaps, Measure, Note, Rest, Score, Timeline}
+  alias DrawMusic.Music.{Context, Entry, Gaps, Measure, Note, Rest, Score, Staves, Timeline}
 
   @typedoc "Where a filler rest sits, and how long it is: what keeps its id."
   @type key ::
@@ -57,6 +57,9 @@ defmodule DrawMusic.Music.Fillers do
   """
   @spec refill(Score.t(), Context.t(), %{key() => Ecto.UUID.t()}) :: Score.t()
   def refill(%Score{measures: measures} = score, ctx, old_ids) do
+    # Until gaps are found per part (PR 4b), fillers go in the first part.
+    part_id = Staves.first_part_id(score)
+
     filled =
       measures
       |> Enum.zip(Timeline.bars(score, ctx))
@@ -67,7 +70,8 @@ defmodule DrawMusic.Music.Fillers do
           %{measure | rests: kept}
           |> Gaps.rests(capacity, ctx)
           |> Enum.map(fn rest ->
-            %{rest | id: Map.get_lazy(old_ids, key(measure, rest), &Ecto.UUID.generate/0)}
+            id = Map.get_lazy(old_ids, key(measure, rest), &Ecto.UUID.generate/0)
+            %{rest | id: id, part_id: part_id}
           end)
 
         %{measure | rests: Enum.sort_by(kept ++ fillers, &{&1.offset, &1.staff, &1.voice})}

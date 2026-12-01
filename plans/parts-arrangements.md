@@ -170,7 +170,7 @@ Each PR keeps a one-part grand score working exactly as today.
   it gets one grand part on the version's instrument when it is read or
   written, and keeps it once saved (no data migration). In PR 4 a note
   with no part id belongs to the first part.
-- **PR 3, parts on the score (in review):**
+- **PR 3, parts on the score (done, #114):**
   - `Score`: `embeds_many :parts`; `Score.with_parts/2` (score,
     instrument) gives a score without parts one grand part on that
     instrument, and leaves one with parts alone.
@@ -184,3 +184,23 @@ Each PR keeps a one-part grand score working exactly as today.
   - `Editing.Time` (insert/delete time) keeps the score's parts when it
     rebuilds the measures.
   - Nothing reads the parts yet; behaviour is unchanged.
+- **Decided (2026-11-30): every note and rest has a part.** `part_id` on
+  `Note` and `Rest`; one saved before parts gets the first part's id
+  wherever the score gets its parts (`Score.with_parts/2`, on read and on
+  write), so no code ever sees a nil part. A staff is `{part_id, staff}`,
+  and `staff` widens to every staff kind (`:treble`, `:bass`,
+  `:treble_8vb`, `:alto`, `:tenor`, `:percussion`). PR 4 is split:
+- **PR 4a, every event has a part (in review):** the `part_id` fields and the
+  fill; `Placement` carries the part, so `Note.from/2` and `Rest.from/2`
+  set it; the editor places on the first part (until geometry knows parts,
+  PR 9); `Gaps`' filler rests take their staff's part; a MIDI import's
+  notes get the first part. `DrawMusic.Music.Staves`: `of/1` (a score's
+  staves in score order, from `Part.staves/1`) and `of_event/1` (the
+  `{part_id, staff}` an event is on). Behaviour unchanged.
+- **PR 4b, the music per staff:** what lists the two staves or keys by
+  `event.staff` uses `Staves`: `Fillers`, `Gaps`, `Spans`, `Timeline`,
+  `Editing.Time` (`select_range`, `clear_span`, insert/delete time),
+  `Entry.chord_key`, `Ties.tieable?`, `Beaming`.
+- **PR 4c, engraving per staff:** `Engraving.Rests` (bar rests, empty
+  staves) and `Column` staves keyed by `{part_id, staff}`. Moving notes
+  between a part's own staves (`StaffCrossing`, `Pitches`) is PR 5.

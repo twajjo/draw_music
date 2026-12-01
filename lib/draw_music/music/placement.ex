@@ -7,12 +7,15 @@ defmodule DrawMusic.Music.Placement do
   `cross_bar`, an item running past the bar line is split there into tied
   notes (or rests) instead of being refused. With `overwrite` (Overlay
   mode), the item replaces the time it covers on its staff, in every voice.
+  `part_id` is the part whose `staff` it goes on; nil means the score's
+  first part (until the editor knows where each part's staves are).
   """
 
   alias DrawMusic.Music.Duration
 
   @enforce_keys [:staff, :offset, :value]
   defstruct [
+    :part_id,
     :staff,
     :offset,
     :value,
@@ -25,7 +28,8 @@ defmodule DrawMusic.Music.Placement do
   ]
 
   @type t :: %__MODULE__{
-          staff: :treble | :bass,
+          part_id: Ecto.UUID.t() | nil,
+          staff: DrawMusic.Music.Note.staff(),
           offset: non_neg_integer(),
           value: Duration.value(),
           dots: 0..2,
