@@ -8,7 +8,18 @@ defmodule DrawMusic.Music.Editing.Pitches do
   are.
   """
 
-  alias DrawMusic.Music.{Context, Editing, Entry, Note, Pitch, Score, StaffCrossing, Timeline}
+  alias DrawMusic.Music.{
+    Context,
+    Editing,
+    Entry,
+    Note,
+    Pitch,
+    Score,
+    StaffCrossing,
+    Staves,
+    Timeline
+  }
+
   alias DrawMusic.Music.Editing.Rebuild
 
   @doc """
@@ -44,7 +55,11 @@ defmodule DrawMusic.Music.Editing.Pitches do
         with {:ok, entries} <-
                entries
                |> Entry.replace(id, [moved])
-               |> StaffCrossing.restaff(id, StaffCrossing.staff_for(staff, step)),
+               |> StaffCrossing.restaff(
+                 id,
+                 StaffCrossing.staff_for(staff, step),
+                 Staves.of(score)
+               ),
              {:ok, score} <- Rebuild.rebuild(score, ctx, entries) do
           {:ok, score, id}
         end
@@ -58,14 +73,17 @@ defmodule DrawMusic.Music.Editing.Pitches do
   end
 
   @doc """
-  Puts the notes among `ids` on `staff` at their own pitches, however far
-  from it they are (a left-hand part written high on the bass staff, say).
+  Puts the notes among `ids` on their part's `staff` at their own
+  pitches, however far from it they are (a left-hand part written high on
+  the bass staff, say); a note whose part has no such staff stays.
   Each joins a note there that starts and ends with it as a chord, or else
   goes in the lowest voice with room.
   """
   @spec put_on_staff(Score.t(), Context.t(), [Editing.id()], Note.staff()) :: Editing.result()
   def put_on_staff(%Score{} = score, %Context{} = ctx, ids, staff) do
-    with {:ok, entries} <- StaffCrossing.restaff_all(Timeline.flatten(score, ctx), ids, staff) do
+    entries = Timeline.flatten(score, ctx)
+
+    with {:ok, entries} <- StaffCrossing.restaff_all(entries, ids, staff, Staves.of(score)) do
       Rebuild.rebuild(score, ctx, entries)
     end
   end
@@ -117,7 +135,7 @@ defmodule DrawMusic.Music.Editing.Pitches do
   # taken past their staff's half of the gap move to the other staff.
   defp move_pitches(score, ctx, ids, fun) do
     with {:ok, entries} <- Rebuild.map_entries(score, ctx, ids, &note_only(&1, fun)),
-         {:ok, entries} <- StaffCrossing.settle(entries, ids) do
+         {:ok, entries} <- StaffCrossing.settle(entries, ids, Staves.of(score)) do
       Rebuild.rebuild(score, ctx, entries)
     end
   end
