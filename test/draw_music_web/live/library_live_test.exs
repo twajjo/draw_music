@@ -30,6 +30,28 @@ defmodule DrawMusicWeb.LibraryLiveTest do
       assert has_element?(view, "#delete-version-#{version.id}[data-confirm]")
     end
 
+    test "a key with several arrangements names each version's; a key with one doesn't",
+         %{conn: conn, scope: scope} do
+      piano = version_fixture(scope)
+      {:ok, flute} = Library.save_new_version(scope, piano.key, version_attrs(%{instrument: 73}))
+
+      {:ok, g_major} =
+        Library.save_in_arrangement(
+          scope,
+          piano.key.composition,
+          key_attrs(%{sf: 1, mode: :major}),
+          [Part.grand(0)],
+          version_attrs()
+        )
+
+      {:ok, view, _html} = live(conn, ~p"/compositions")
+
+      assert has_element?(view, "#version-#{piano.id}", "C major · Acoustic Grand Piano · v1")
+      assert has_element?(view, "#version-#{flute.id}", "C major · Flute · v1")
+      assert has_element?(view, "#version-#{g_major.id}", "G major · v1")
+      refute has_element?(view, "#version-#{g_major.id}", "Piano")
+    end
+
     test "deleting one key's version keeps the composition's others", %{conn: conn, scope: scope} do
       c_major = version_fixture(scope)
       composition = c_major.key.composition

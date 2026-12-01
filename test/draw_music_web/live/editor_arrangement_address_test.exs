@@ -25,4 +25,18 @@ defmodule DrawMusicWeb.EditorArrangementAddressTest do
     {:ok, view, _html} = live(conn, path)
     assert has_element?(view, "#version-instrument", "For Flute")
   end
+
+  test "the version picker lists a key's arrangements under their names",
+       %{conn: conn, scope: scope} do
+    piano = version_fixture(scope)
+    {:ok, flute} = Library.save_new_version(scope, piano.key, version_attrs(%{instrument: 73}))
+    path = LibraryComponents.version_path(piano.key.composition.id, piano.key, flute)
+
+    {:ok, view, _html} = live(conn, path)
+
+    assert has_element?(view, "#version-picker summary", "C major · Flute · v1")
+    assert has_element?(view, "#version-picker p", "Acoustic Grand Piano")
+    assert has_element?(view, "#version-picker-#{piano.id}", "v1")
+    assert has_element?(view, "#version-picker-#{flute.id}[aria-current=page]", "v1")
+  end
 end
