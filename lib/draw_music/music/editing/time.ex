@@ -151,7 +151,7 @@ defmodule DrawMusic.Music.Editing.Time do
   @spec rebar_to(Score.t(), Context.t(), Context.t()) :: Editing.result()
   def rebar_to(%Score{} = score, %Context{} = from_ctx, %Context{} = to_ctx) do
     bars = bars_spanning(to_ctx, Timeline.end_tick(score, from_ctx))
-    fresh = %{Score.new(bars) | tempos: score.tempos}
+    fresh = %{Score.new(bars) | parts: score.parts, tempos: score.tempos}
     Rebuild.rebuild(fresh, to_ctx, Ties.merge(Timeline.flatten(score, from_ctx)))
   end
 

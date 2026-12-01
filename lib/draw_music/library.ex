@@ -11,7 +11,8 @@ defmodule DrawMusic.Library do
 
   Every function takes the caller's `%Scope{}`; records are only ever read or
   written for `scope.user`. Functions that produce a version return it with
-  `key`, `key.composition` and `arrangement` loaded.
+  `key`, `key.composition` and `arrangement` loaded, and a version's score
+  always has its parts (`Version.with_parts/1`).
   """
 
   import Ecto.Changeset, only: [get_field: 2]
@@ -142,6 +143,7 @@ defmodule DrawMusic.Library do
     |> order_by(desc: :number)
     |> limit(1)
     |> Repo.one!()
+    |> Version.with_parts()
   end
 
   @doc """
@@ -154,6 +156,7 @@ defmodule DrawMusic.Library do
     |> owned_versions()
     |> where([v], v.id == ^id)
     |> Repo.one!()
+    |> Version.with_parts()
   end
 
   @doc """
@@ -178,13 +181,13 @@ defmodule DrawMusic.Library do
       |> where([v, k, c, _a], c.id == ^composition_id and k.sf == ^sf and k.mode == ^mode)
       |> where([v], v.number == ^number)
 
-    case slug do
-      nil ->
-        in_key |> Repo.all() |> Arrangements.short_address_match!()
+    version =
+      case slug do
+        nil -> in_key |> Repo.all() |> Arrangements.short_address_match!()
+        slug -> Repo.one!(where(in_key, [_v, _k, _c, a], a.slug == ^slug))
+      end
 
-      slug ->
-        Repo.one!(where(in_key, [_v, _k, _c, a], a.slug == ^slug))
-    end
+    Version.with_parts(version)
   end
 
   @doc """

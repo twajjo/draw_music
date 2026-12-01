@@ -13,7 +13,7 @@ defmodule DrawMusic.Library.Version do
   import Ecto.Changeset
 
   alias DrawMusic.Library.{Arrangement, Key}
-  alias DrawMusic.Music.{Context, Score, TempoMarking}
+  alias DrawMusic.Music.{Context, Part, Score, TempoMarking}
 
   @defaults %Context{}
   @time_denominators Context.time_denominators()
@@ -37,6 +37,8 @@ defmodule DrawMusic.Library.Version do
     # General MIDI program number used for playback.
     field :instrument, :integer, default: @acoustic_grand_piano
     # Scores are always replaced whole (the editor saves a new %Score{}).
+    # A score always has its parts once written (`changeset/2`) or read
+    # (`with_parts/1`).
     embeds_one :score, Score, on_replace: :delete, defaults_to_struct: true
 
     belongs_to :key, Key
@@ -89,6 +91,7 @@ defmodule DrawMusic.Library.Version do
     version
     |> cast(attrs, @fields)
     |> put_score(attrs)
+    |> put_parts()
     |> validate_required([
       :number,
       :time_num,
@@ -119,6 +122,15 @@ defmodule DrawMusic.Library.Version do
     |> unique_constraint([:key_id, :number], name: :composition_versions_key_id_number_index)
   end
 
+  @doc """
+  The version with its score's parts: a score saved before parts gets one
+  grand part on the version's instrument (see `DrawMusic.Music.Score`).
+  """
+  @spec with_parts(t()) :: t()
+  def with_parts(%__MODULE__{score: %Score{} = score, instrument: instrument} = version) do
+    %{version | score: Score.with_parts(score, instrument)}
+  end
+
   # A pickup bar is shorter than a full measure of a valid meter.
   defp pickup_error(changeset, pickup, num, den)
        when is_integer(pickup) and pickup > 0 and is_integer(num) and den in @time_denominators do
@@ -130,6 +142,28 @@ defmodule DrawMusic.Library.Version do
   end
 
   defp pickup_error(changeset, _pickup, _num, _den), do: changeset
+
+  # Until parts can be edited, a score's one grand part follows the
+  # version's instrument (its name too); a score with none gets it.
+  defp one_part_on(%Score{parts: [%Part{layout: :grand} = part]} = score, instrument) do
+    %{score | parts: [%{Part.grand(instrument) | id: part.id}]}
+  end
+
+  defp one_part_on(%Score{} = score, _instrument), do: score
+
+  # Left alone while the score or instrument is invalid, so their errors stay.
+  defp put_parts(%Ecto.Changeset{valid?: true} = changeset) do
+    case {get_field(changeset, :score), get_field(changeset, :instrument)} do
+      {%Score{} = score, instrument} when instrument in 0..@max_program ->
+        score = score |> Score.with_parts(instrument) |> one_part_on(instrument)
+        put_embed(changeset, :score, score)
+
+      _incomplete ->
+        changeset
+    end
+  end
+
+  defp put_parts(changeset), do: changeset
 
   defp put_score(changeset, attrs) do
     case Map.get(attrs, :score, attrs["score"]) do
