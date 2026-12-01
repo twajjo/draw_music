@@ -1,0 +1,83 @@
+defmodule DrawMusic.Music.StavesPerPartTest do
+  @moduledoc """
+  Two parts' staves of one kind (a flute's treble staff above the piano's)
+  are different staves: their notes never make one chord, a tie, a beam
+  or a shared gap.
+  """
+  use ExUnit.Case, async: true
+
+  import DrawMusic.MusicHelpers, only: [pitch!: 1]
+
+  alias DrawMusic.Music.{Beaming, Context, Duration, Editing, Entry, Measure, Note, Part, Score}
+  alias DrawMusic.Music.{Ties, Timeline}
+
+  @ctx %Context{}
+  @quarter Duration.ticks(:quarter)
+  @eighth Duration.ticks(:eighth)
+
+  setup do
+    flute = %{Part.grand(73) | layout: :treble}
+    piano = Part.grand(0)
+    %{flute: flute.id, piano: piano.id, parts: [flute, piano]}
+  end
+
+  test "notes starting together on two parts' treble staves are two chords", ctx do
+    [a, b] = entries([note(ctx.flute, 0, :quarter), note(ctx.piano, 0, :quarter)], ctx)
+
+    refute Entry.chord_key(a) == Entry.chord_key(b)
+  end
+
+  test "a note can't be tied to the same pitch on another part's staff", ctx do
+    [a, b] = entries([note(ctx.flute, 0, :quarter), note(ctx.piano, @quarter, :quarter)], ctx)
+
+    refute Ties.tieable?(a, b)
+  end
+
+  test "eighths on two parts' staves are beamed apart", ctx do
+    notes =
+      for part <- [ctx.flute, ctx.piano], offset <- [0, @eighth], do: note(part, offset, :eighth)
+
+    groups = Beaming.groups(%{Measure.new() | notes: notes}, @ctx, 0)
+
+    assert Enum.sort(Enum.map(groups, & &1.part_id)) == Enum.sort([ctx.flute, ctx.piano])
+  end
+
+  test "deleting a flute note closes the gap on the flute's staff only", ctx do
+    flute_notes = [note(ctx.flute, 0, :quarter), note(ctx.flute, @quarter, :quarter)]
+    piano_note = note(ctx.piano, @quarter, :quarter)
+    score = score([piano_note | flute_notes], ctx)
+
+    {:ok, edited} = Editing.delete(score, @ctx, [hd(flute_notes).id])
+
+    starts =
+      for e <- Timeline.flatten(edited, @ctx),
+          e.kind == :note,
+          into: %{},
+          do: {e.event.id, e.start}
+
+    assert starts[List.last(flute_notes).id] == 0
+    assert starts[piano_note.id] == @quarter
+  end
+
+  defp entries(notes, ctx) do
+    for e <- Timeline.flatten(score(notes, ctx), @ctx), e.kind == :note, do: e
+  end
+
+  defp note(part_id, offset, value) do
+    {step, alter} = pitch!("C5")
+
+    %Note{
+      id: Ecto.UUID.generate(),
+      part_id: part_id,
+      staff: :treble,
+      offset: offset,
+      value: value,
+      step: step,
+      alter: alter
+    }
+  end
+
+  defp score(notes, ctx) do
+    %{Score.new() | parts: ctx.parts, measures: [%{Measure.new() | notes: notes}]}
+  end
+end

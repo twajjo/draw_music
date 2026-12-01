@@ -6,7 +6,7 @@ defmodule DrawMusic.Music.Ties do
   copy, reverse and re-bar notes.
   """
 
-  alias DrawMusic.Music.{Context, Entry, Note, Score, Timeline}
+  alias DrawMusic.Music.{Context, Entry, Note, Score, Staves, Timeline}
 
   @type id :: Ecto.UUID.t()
 
@@ -110,12 +110,11 @@ defmodule DrawMusic.Music.Ties do
   @spec tieable?(Entry.t(), Entry.t()) :: boolean()
   def tieable?(%{event: %{id: id}}, %{event: %{id: id}}), do: false
 
-  def tieable?(%{event: %{staff: staff}} = first, %{event: %{staff: staff}} = second) do
-    Note.midi(first.event) == Note.midi(second.event) and
+  def tieable?(first, second) do
+    Staves.of_event(first.event) == Staves.of_event(second.event) and
+      Note.midi(first.event) == Note.midi(second.event) and
       Entry.end_tick(first) == second.start
   end
-
-  def tieable?(_first, _second), do: false
 
   @doc "Removes the ties into and out of a note."
   @spec untie(Score.t(), id()) :: Score.t()

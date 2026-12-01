@@ -11,7 +11,7 @@ defmodule DrawMusic.Music.Fillers do
 
   @typedoc "Where a filler rest sits, and how long it is: what keeps its id."
   @type key ::
-          {Ecto.UUID.t(), Note.staff(), Note.voice(), non_neg_integer(), atom(), 0..2}
+          {Ecto.UUID.t(), Staves.t(), Note.voice(), non_neg_integer(), atom(), 0..2}
 
   @doc """
   The ids of each silent bar's filler rests (see `silent_bar?/2`), one list
@@ -69,9 +69,9 @@ defmodule DrawMusic.Music.Fillers do
         fillers =
           %{measure | rests: kept}
           |> Gaps.rests(capacity, ctx)
+          |> Enum.map(&%{&1 | part_id: part_id})
           |> Enum.map(fn rest ->
-            id = Map.get_lazy(old_ids, key(measure, rest), &Ecto.UUID.generate/0)
-            %{rest | id: id, part_id: part_id}
+            %{rest | id: Map.get_lazy(old_ids, key(measure, rest), &Ecto.UUID.generate/0)}
           end)
 
         %{measure | rests: Enum.sort_by(kept ++ fillers, &{&1.offset, &1.staff, &1.voice})}
@@ -96,6 +96,6 @@ defmodule DrawMusic.Music.Fillers do
   end
 
   defp key(measure, rest) do
-    {measure.id, rest.staff, rest.voice, rest.offset, rest.value, rest.dots}
+    {measure.id, Staves.of_event(rest), rest.voice, rest.offset, rest.value, rest.dots}
   end
 end
