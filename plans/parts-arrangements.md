@@ -250,9 +250,19 @@ Each PR keeps a one-part grand score working exactly as today.
   (off the JSON). `Glyph.staff` stays a kind (the browser's `data-staff`),
   so note-name reading aids on stacked staves wait for PR 9. The brace
   still spans the whole system until PR 7.
-- **PR 6b, clefs for every layout (in review):** treble 8vb (G clef with an 8 below),
+- **PR 6b, clefs for every layout (done, #122):** treble 8vb (G clef with an 8 below),
   alto and tenor (C clef on the middle or fourth line): each kind's top
   line, clef line and key-signature positions. Percussion stays in PR 16.
   As built: `Staff`'s tables (top line, clef line, key-signature shift;
   tenor sharps start on F3 as engravers write them), `Stems`' middle lines,
   `Header`'s clef glyphs (`gClef8vb`, `cClef`, added to `Smufl`).
+- **Where we stopped (2026-11-30, end of day):** milestones A (library)
+  and B (domain) are done, and PR 6 of C (stacked staves, clefs) is merged
+  (#107–#122). **Next: PR 7**, the bracket joining all parts, a brace per
+  grand part (today one brace spans the whole system), and part names
+  (full name on the first system, short name after). Plan it first and
+  agree the look with the user: where names sit and how much left margin
+  they take. Engraving is shared by the editor and the SVG export, but no
+  multi-part score can be made in the UI until PR 10, so multi-part
+  results are checked by exporting a test score to SVG (a scratch script
+  building a `Version` in memory and calling `Score.Export.svg/1`).
