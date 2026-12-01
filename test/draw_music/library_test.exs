@@ -5,7 +5,8 @@ defmodule DrawMusic.LibraryTest do
   import DrawMusic.LibraryFixtures
 
   alias DrawMusic.Library
-  alias DrawMusic.Library.{Key, Version}
+  alias DrawMusic.Library.{Arrangement, Key, Version}
+  alias DrawMusic.Music.Part
 
   describe "create_composition/4" do
     test "sets the owner from the scope and starts at version 1" do
@@ -98,7 +99,9 @@ defmodule DrawMusic.LibraryTest do
           fn -> Library.delete_composition(other, composition) end,
           fn -> Library.save_version(other, version, %{}) end,
           fn -> Library.save_new_version(other, version.key, version_attrs()) end,
-          fn -> Library.save_in_key(other, composition, key_attrs(), version_attrs()) end,
+          fn ->
+            Library.save_in_arrangement(other, composition, key_attrs(), piano(), version_attrs())
+          end,
           fn -> Library.delete_version(other, version) end,
           fn -> Library.delete_key(other, version.key) end
         ] do
@@ -120,19 +123,25 @@ defmodule DrawMusic.LibraryTest do
       assert Library.get_latest_version!(scope, version.key_id).id == v3.id
     end
 
-    test "save_in_key/4 numbers per key and creates a missing key" do
+    test "save_in_arrangement/5 numbers per arrangement and creates a missing key" do
       scope = user_scope_fixture()
       composition = composition_fixture(scope, key: %{sf: 0, mode: :major})
       d_minor = %{sf: -1, mode: :minor}
 
       assert {:ok, %Version{number: 1}} =
-               Library.save_in_key(scope, composition, d_minor, version_attrs())
+               Library.save_in_arrangement(scope, composition, d_minor, piano(), version_attrs())
 
       assert {:ok, %Version{number: 2}} =
-               Library.save_in_key(scope, composition, d_minor, version_attrs())
+               Library.save_in_arrangement(scope, composition, d_minor, piano(), version_attrs())
 
       assert {:ok, %Version{number: 2}} =
-               Library.save_in_key(scope, composition, key_attrs(), version_attrs())
+               Library.save_in_arrangement(
+                 scope,
+                 composition,
+                 key_attrs(),
+                 piano(),
+                 version_attrs()
+               )
 
       assert numbers_by_key(scope, composition.id) == [{"C major", [1, 2]}, {"D minor", [1, 2]}]
     end
@@ -156,7 +165,13 @@ defmodule DrawMusic.LibraryTest do
       {:ok, c2} = Library.save_new_version(scope, c1.key, version_attrs())
 
       {:ok, g1} =
-        Library.save_in_key(scope, c1.key.composition, %{sf: 1, mode: :major}, version_attrs())
+        Library.save_in_arrangement(
+          scope,
+          c1.key.composition,
+          %{sf: 1, mode: :major},
+          piano(),
+          version_attrs()
+        )
 
       %{scope: scope, c1: c1, c2: c2, g1: g1, composition_id: c1.key.composition_id}
     end
@@ -164,6 +179,28 @@ defmodule DrawMusic.LibraryTest do
     test "deleting a key's only version removes the key", %{scope: scope} = ctx do
       assert {:ok, _} = Library.delete_version(scope, ctx.g1)
       assert numbers_by_key(scope, ctx.composition_id) == [{"C major", [1, 2]}]
+    end
+
+    test "deleting an arrangement's only version removes the arrangement, keeping the key",
+         %{scope: scope} = ctx do
+      flute = [Part.grand(73)]
+      attrs = version_attrs(%{instrument: 73})
+
+      {:ok, flute1} =
+        Library.save_in_arrangement(scope, ctx.c1.key.composition, key_attrs(), flute, attrs)
+
+      assert {:ok, _} = Library.delete_version(scope, flute1)
+
+      refute Repo.get(Arrangement, flute1.arrangement_id)
+      assert numbers_by_key(scope, ctx.composition_id) == [{"C major", [1, 2]}, {"G major", [1]}]
+    end
+
+    test "deleting a version its arrangement has others of keeps the arrangement",
+         %{scope: scope} = ctx do
+      assert {:ok, _} = Library.delete_version(scope, ctx.c2)
+
+      assert Repo.get(Arrangement, ctx.c1.arrangement_id)
+      assert numbers_by_key(scope, ctx.composition_id) == [{"C major", [1]}, {"G major", [1]}]
     end
 
     test "the composition's last version cannot be deleted", %{scope: scope} = ctx do
@@ -188,7 +225,13 @@ defmodule DrawMusic.LibraryTest do
       {:ok, _c2} = Library.save_new_version(scope, c1.key, version_attrs())
 
       {:ok, _g1} =
-        Library.save_in_key(scope, c1.key.composition, %{sf: 1, mode: :major}, version_attrs())
+        Library.save_in_arrangement(
+          scope,
+          c1.key.composition,
+          %{sf: 1, mode: :major},
+          piano(),
+          version_attrs()
+        )
 
       %{scope: scope, composition_id: c1.key.composition_id}
     end
@@ -272,4 +315,7 @@ defmodule DrawMusic.LibraryTest do
       {Key.name(key), Enum.map(key.versions, & &1.number)}
     end
   end
+
+  # The arrangement versions get by default: one grand part on the piano.
+  defp piano, do: [Part.grand(0)]
 end

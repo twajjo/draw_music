@@ -1,22 +1,24 @@
 defmodule DrawMusic.Library do
   @moduledoc """
-  The Library context: a user's compositions, the keys each is kept in, and
-  the numbered versions within each key.
+  The Library context: a user's compositions, the keys each is kept in, the
+  arrangements (instrumentations) within each key, and the numbered
+  versions of each arrangement.
 
-      Composition ─┬─ Key (G major) ─┬─ Version 1
-                   │                 └─ Version 2
-                   └─ Key (D major) ─── Version 1
+      Composition ─┬─ Key (G major) ─┬─ Arrangement (piano) ─┬─ Version 1
+                   │                 │                       └─ Version 2
+                   │                 └─ Arrangement (flute) ─── Version 1
+                   └─ Key (D major) ─── Arrangement (piano) ─── Version 1
 
   Every function takes the caller's `%Scope{}`; records are only ever read or
   written for `scope.user`. Functions that produce a version return it with
-  `key` and `key.composition` loaded.
+  `key`, `key.composition` and `arrangement` loaded.
   """
 
   import Ecto.Changeset, only: [get_field: 2]
   import Ecto.Query, warn: false
 
   alias DrawMusic.Accounts.Scope
-  alias DrawMusic.Library.{Arrangements, Composition, Import, Key, Version}
+  alias DrawMusic.Library.{Arrangement, Arrangements, Composition, Import, Key, Version}
   alias DrawMusic.Music.Part
   alias DrawMusic.Repo
 
@@ -49,7 +51,7 @@ defmodule DrawMusic.Library do
              |> Composition.changeset(composition_attrs, scope)
              |> Repo.insert(),
            {:ok, key} <- get_or_create_key(composition, key_attrs) do
-        insert_version(key, version_attrs)
+        insert_version(key, instrument_parts(version_attrs), version_attrs)
       end
     end)
   end
@@ -85,8 +87,9 @@ defmodule DrawMusic.Library do
   end
 
   @doc """
-  Deletes one version. If it is the only version in its key, the key goes
-  too, unless that is the composition's only key: the composition's last
+  Deletes one version. If it is the only version in its arrangement, the
+  arrangement goes too; if that was the key's only arrangement, so does
+  the key, unless it is the composition's only key: the composition's last
   version cannot be deleted (`{:error, :last_version}`).
   """
   @spec delete_version(Scope.t(), Version.t()) ::
@@ -99,7 +102,8 @@ defmodule DrawMusic.Library do
       lock_composition!(composition.id)
 
       cond do
-        version_count(version.key_id) > 1 -> Repo.delete(version)
+        version_count(version.arrangement_id) > 1 -> Repo.delete(version)
+        arrangement_count(version.key_id) > 1 -> delete_arrangement_of(version)
         key_count(composition.id) > 1 -> delete_key_of(version)
         true -> {:error, :last_version}
       end
@@ -221,7 +225,8 @@ defmodule DrawMusic.Library do
 
   def import_score(%Scope{} = scope, name, import, :new_version) do
     with {:ok, composition} <- fetch_by_name(scope, name) do
-      save_in_key(scope, composition, import.key, import.version)
+      parts = instrument_parts(import.version)
+      save_in_arrangement(scope, composition, import.key, parts, import.version)
     end
   end
 
@@ -248,20 +253,28 @@ defmodule DrawMusic.Library do
   end
 
   @doc """
-  Stores `version_attrs` as the next version under `key_attrs` (`sf`, `mode`)
-  in an existing composition, creating that key if the composition does not
-  have it yet. Used when transposing into another key.
+  Stores `version_attrs` as the next version of the arrangement of `parts`
+  under `key_attrs` (`sf`, `mode`) in an existing composition, making the
+  key and the arrangement when the composition has neither yet. Used when
+  a saved version goes into another key, and for an import added as a new
+  version.
   """
-  @spec save_in_key(Scope.t(), Composition.t(), map(), map()) ::
+  @spec save_in_arrangement(Scope.t(), Composition.t(), map(), [Part.t()], map()) ::
           {:ok, Version.t()} | {:error, Ecto.Changeset.t()}
-  def save_in_key(%Scope{} = scope, %Composition{} = composition, key_attrs, version_attrs) do
+  def save_in_arrangement(
+        %Scope{} = scope,
+        %Composition{} = composition,
+        key_attrs,
+        parts,
+        version_attrs
+      ) do
     true = owner?(scope, composition)
 
     Repo.transact(fn ->
       locked = lock_composition!(composition.id)
 
       with {:ok, key} <- get_or_create_key(locked, key_attrs) do
-        insert_version(key, version_attrs)
+        insert_version(key, parts, version_attrs)
       end
     end)
   end
@@ -280,7 +293,7 @@ defmodule DrawMusic.Library do
 
     Repo.transact(fn ->
       lock_composition!(composition.id)
-      insert_version(key, attrs)
+      insert_version(key, instrument_parts(attrs), attrs)
     end)
   end
 
@@ -321,6 +334,21 @@ defmodule DrawMusic.Library do
     |> Repo.update()
   end
 
+  defp arrangement_count(key_id) do
+    Arrangement
+    |> where(key_id: ^key_id)
+    |> Repo.aggregate(:count)
+  end
+
+  # Its versions go with it (the foreign key deletes them).
+  defp delete_arrangement_of(%Version{} = version) do
+    Arrangement
+    |> where(id: ^version.arrangement_id)
+    |> Repo.delete_all()
+
+    {:ok, version}
+  end
+
   defp delete_key_of(%Version{} = version) do
     with {:ok, _key} <- Repo.delete(version.key), do: {:ok, version}
   end
@@ -350,11 +378,9 @@ defmodule DrawMusic.Library do
     end
   end
 
-  # A version goes into its key's arrangement for its instrument (one
-  # grand-staff part), made if the key has none yet, as its next number.
-  defp insert_version(%Key{} = key, attrs) do
-    parts = [Part.grand(get_field(Version.changeset(%Version{}, attrs), :instrument))]
-
+  # A version goes into its key's arrangement of `parts`, made if the key
+  # has none yet, as its next number.
+  defp insert_version(%Key{} = key, parts, attrs) do
     with {:ok, arrangement} <- Arrangements.find_or_create(key.id, parts),
          {:ok, version} <-
            %Version{
@@ -366,6 +392,12 @@ defmodule DrawMusic.Library do
            |> Repo.insert() do
       {:ok, %{version | key: key, arrangement: arrangement}}
     end
+  end
+
+  # Until a version's parts can be edited, it has one grand-staff part on
+  # its instrument.
+  defp instrument_parts(version_attrs) do
+    [Part.grand(get_field(Version.changeset(%Version{}, version_attrs), :instrument))]
   end
 
   defp key_count(composition_id) do
@@ -397,13 +429,13 @@ defmodule DrawMusic.Library do
 
     with {:ok, key} <- get_or_create_key(locked, import.key) do
       Repo.delete_all(where(Version, key_id: ^key.id))
-      insert_version(key, import.version)
+      insert_version(key, instrument_parts(import.version), import.version)
     end
   end
 
-  defp version_count(key_id) do
+  defp version_count(arrangement_id) do
     Version
-    |> where(key_id: ^key_id)
+    |> where(arrangement_id: ^arrangement_id)
     |> Repo.aggregate(:count)
   end
 

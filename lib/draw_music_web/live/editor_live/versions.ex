@@ -22,7 +22,7 @@ defmodule DrawMusicWeb.EditorLive.Versions do
 
   alias DrawMusic.Library
   alias DrawMusic.Library.{Key, Version}
-  alias DrawMusic.Music.{Context, Rekey, Session, Transpose}
+  alias DrawMusic.Music.{Context, Part, Rekey, Session, Transpose}
   alias DrawMusicWeb.Editor.{Messages, VersionExtras}
   alias DrawMusicWeb.EditorLive.{Edit, KeepDraft}
   alias DrawMusicWeb.EditorSupport.{Saving, Settings}
@@ -60,8 +60,11 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   defp in_new_key(socket, sf, mode) do
     %{current_scope: scope, composition: composition, version: old} = socket.assigns
     attrs = Settings.version_attrs(socket.assigns.session, socket.assigns.extras)
+    # The same instrumentation in the new key: until parts can be edited,
+    # one grand-staff part on the version's instrument.
+    parts = [Part.grand(attrs.instrument)]
 
-    case Library.save_in_key(scope, composition, %{sf: sf, mode: mode}, attrs) do
+    case Library.save_in_arrangement(scope, composition, %{sf: sf, mode: mode}, parts, attrs) do
       {:ok, saved} ->
         message =
           "Saved as #{Key.name(sf, mode)} v#{saved.number} " <>

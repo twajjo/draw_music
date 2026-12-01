@@ -6,6 +6,7 @@ defmodule DrawMusicWeb.LibraryLiveTest do
   import DrawMusic.LibraryFixtures
 
   alias DrawMusic.Library
+  alias DrawMusic.Music.Part
 
   setup :register_and_log_in_user
 
@@ -34,10 +35,11 @@ defmodule DrawMusicWeb.LibraryLiveTest do
       composition = c_major.key.composition
 
       {:ok, d_minor} =
-        Library.save_in_key(
+        Library.save_in_arrangement(
           scope,
           composition,
           key_attrs(%{sf: -1, mode: :minor}),
+          [Part.grand(0)],
           version_attrs()
         )
 
