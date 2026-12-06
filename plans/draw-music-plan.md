@@ -368,6 +368,25 @@ Pedagogical reference: *Music Moves for Piano, Read & Write Book 1* (Marilyn Low
       - Where things live: Settings and Import in the top bar, Account (email, password) and the interface theme in the account menu.
 13. **Add-on: entering notes from the computer keyboard** (requested 2026-11-28; after feature complete): a keyboard method for note entry, beside the mouse and a MIDI keyboard. Not designed yet: once the phases above are done, interview the user about how it should work, then plan it.
 
+### Future features (requested 2026-12-05; not immediate, not designed yet)
+Each needs its own plan, agreed with the user, before any work starts.
+
+- **Where a version came from (composition sources):**
+  - **Remember the file:** an imported MIDI file's file name is kept, so its version records where it came from.
+  - **Remember the website:** the user can also note the web page the file came from (its site and page).
+  - **Several imports of one piece:** the same composition can be imported again from a different source, as a new version. The same piece is often found on several sites.
+  - **What tells versions apart:** the source (web page and file name) as well as the key.
+  - **Original work:** a composition written in the app has the source "original", alongside its key.
+  - **Schema:** a new `composition_sources` table becomes a parent of the versions table. A row holds the site, the page and the file name.
+  - **To settle when designing:** where sources sit beside Phase 9's key → arrangement → version hierarchy, and how old versions are backfilled (presumably "original", or the import file name where it is known).
+- **Sustain pedal:** piano pieces need the sustain pedal (Ped. and release marks).
+  - Today it is lost on MIDI import (controller 64); it is missing, for example, from the versions of Liszt's *Hungarian Rhapsody*.
+  - The work covers import, engraving, playback and export.
+- **Composers and arrangers:** a table of people.
+  - It lets a piece, or versions of pieces, be found by their common composer or arranger.
+  - A composer may be a user of the app, but for imported pieces that is unlikely, so a person need not have an account.
+  - This may replace or feed the free-text credits in Details.
+
 ## Verification
 - **`mix test`:**
   - VLQ against the spec table; the writer matches the spec's example bytes; MIDI round trips.

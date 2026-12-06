@@ -13,7 +13,7 @@ defmodule DrawMusic.Engraving.Smufl do
   @external_resource @metadata_path
 
   @glyphs ~w(
-    gClef gClef8vb fClef cClef brace
+    gClef gClef8vb fClef cClef brace bracketTop bracketBottom
     noteheadWhole noteheadHalf noteheadBlack augmentationDot
     flag8thUp flag8thDown flag16thUp flag16thDown
     flag32ndUp flag32ndDown flag64thUp flag64thDown

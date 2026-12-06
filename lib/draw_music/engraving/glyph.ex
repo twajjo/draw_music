@@ -11,7 +11,8 @@ defmodule DrawMusic.Engraving.Glyph do
   @enforce_keys [:role, :glyph, :x, :y]
   defstruct [:role, :glyph, :x, :y, :id, :staff, :alter, :sign]
 
-  @type role :: :clef | :key | :time | :notehead | :accidental | :dot | :flag | :rest
+  @type role ::
+          :clef | :key | :time | :notehead | :accidental | :dot | :flag | :rest | :bracket
 
   @type t :: %__MODULE__{
           role: role(),

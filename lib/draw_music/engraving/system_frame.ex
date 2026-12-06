@@ -1,8 +1,8 @@
 defmodule DrawMusic.Engraving.SystemFrame do
   @moduledoc """
-  The frame of a system that the music sits in: its staff lines, the bar
-  line after each measure (a thin-thick final bar after the last), and the
-  width the brace takes at its left. Positions are in staff spaces, y down
+  The frame of a system that the music sits in: its staff lines and the bar
+  line after each measure (a thin-thick final bar after the last); its left
+  edge is `DrawMusic.Engraving.SystemStart`. Positions are in staff spaces, y down
   from the system's first staff's top line, the staves where the
   `DrawMusic.Engraving.StaffStack` puts them (`DrawMusic.Engraving.Layout`).
   """
@@ -25,13 +25,6 @@ defmodule DrawMusic.Engraving.SystemFrame do
     spans = StaffStack.part_spans(staff_stack)
     for geom <- geoms, span <- spans, line <- barline_items(geom, last, span), do: line
   end
-
-  @doc """
-  The width of the brace drawn at the system's left (staff spaces). The
-  brace glyph is one staff tall; it is stretched to span the grand staff.
-  """
-  @spec brace_width() :: float()
-  def brace_width, do: Smufl.width(:brace) * Staff.bottom() / Staff.height()
 
   @doc "The staff lines of every staff in `staff_stack`, from `x1` to `x2`."
   @spec staff_lines(number(), number(), StaffStack.t()) :: [Line.t()]

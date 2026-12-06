@@ -89,10 +89,10 @@ defmodule DrawMusic.Engraving.Layout do
 
     {systems, anchors} =
       measures
-      |> break(width, ctx)
+      |> break(width, ctx, score.parts)
       |> Enum.with_index()
       |> Enum.map_reduce(%{}, fn {group, index}, anchors ->
-        {system, system_anchors} = system(group, index, width, ctx, tied_in, last)
+        {system, system_anchors} = system(group, {index, last}, width, ctx, tied_in, score.parts)
         located = Map.new(system_anchors, fn {id, anchor} -> {id, %{anchor | system: index}} end)
         {system, Map.merge(anchors, located)}
       end)
@@ -167,16 +167,16 @@ defmodule DrawMusic.Engraving.Layout do
   defp away_from(:up), do: :down
   defp away_from(_stem_dir), do: :up
 
-  defp break(measures, :infinity, _ctx), do: [measures]
+  defp break(measures, :infinity, _ctx, _parts), do: [measures]
 
-  defp break(measures, width, ctx) do
+  defp break(measures, width, ctx, parts) do
     measures
     |> Enum.reduce([], fn
       measure, [] ->
         [[measure]]
 
       {_m, geom} = measure, [current | _done] = systems ->
-        header = Header.new(ctx, length(systems) == 1, geom.stack)
+        header = Header.new(ctx, length(systems) == 1, geom.stack, parts)
         used = header.width + natural_width(current) + geom.width
         add_measure(systems, measure, used, width)
     end)
@@ -294,9 +294,10 @@ defmodule DrawMusic.Engraving.Layout do
   defp stretch(:infinity, _header, _natural, _last?), do: 1.0
   defp stretch(width, header, natural, last?), do: fill(natural, width - header, last?)
 
-  defp system([{_m, first_geom} | _] = group, index, width, ctx, tied_in, last) do
+  # System `index` of the score's systems (the last measure's index `last`).
+  defp system([{_m, first_geom} | _] = group, {index, last}, width, ctx, tied_in, parts) do
     staff_stack = first_geom.stack
-    header = Header.new(ctx, index == 0, staff_stack)
+    header = Header.new(ctx, index == 0, staff_stack, parts)
     natural = natural_width(group)
     {_m, last_geom} = List.last(group)
     factor = stretch(width, header.width, natural, last_geom.index == last)

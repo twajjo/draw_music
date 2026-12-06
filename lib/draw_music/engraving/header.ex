@@ -1,16 +1,16 @@
 defmodule DrawMusic.Engraving.Header do
   @moduledoc """
-  The start of a system: brace, each staff's clef, key signature and (on
+  The start of a system: its left edge (`DrawMusic.Engraving.SystemStart`:
+  part names, braces, bracket), each staff's clef, key signature and (on
   the first system) time signature, on the staves where the
-  `DrawMusic.Engraving.StaffStack` puts them. `line_x` is where the staff lines begin; `width`
-  where the first measure does.
+  `DrawMusic.Engraving.StaffStack` puts them. `line_x` is where the staff
+  lines begin; `width` where the first measure does.
   """
 
-  alias DrawMusic.Engraving.{Brace, Glyph, Item, Smufl, Staff, StaffStack, SystemFrame}
-  alias DrawMusic.Music.Context
+  alias DrawMusic.Engraving.{Glyph, Item, PartName, Smufl, Staff, StaffStack, SystemStart}
+  alias DrawMusic.Music.{Context, Part}
 
   # Horizontal gaps, in staff spaces.
-  @brace_gap 0.3
   @clef_pad 0.8
   @key_sign_gap 0.1
   @key_signature_pad 0.7
@@ -26,19 +26,17 @@ defmodule DrawMusic.Engraving.Header do
   @enforce_keys [:items, :line_x, :width]
   defstruct [:items, :line_x, :width]
 
-  @type t :: %__MODULE__{items: [Item.t()], line_x: float(), width: float()}
+  @type t :: %__MODULE__{items: [Item.t() | PartName.t()], line_x: number(), width: number()}
 
   @doc """
   The header of a system in `ctx`'s key and meter, for the staves of
-  `staff_stack`: the brace, a bar line through all the staves where their
-  lines begin, each staff's clef, the key signature, and on the first
-  system (`first?`) the time signature.
+  `staff_stack` (those of `parts`): the system's start, each staff's clef,
+  the key signature, and on the first system (`first?`) the time signature.
   """
-  @spec new(Context.t(), boolean(), StaffStack.t()) :: t()
-  def new(ctx, first?, staff_stack) do
-    line_x = SystemFrame.brace_width() + @brace_gap
-    clef_x = line_x + @clef_pad
-    bottom = StaffStack.bottom(staff_stack)
+  @spec new(Context.t(), boolean(), StaffStack.t(), [Part.t()]) :: t()
+  def new(ctx, first?, staff_stack, parts) do
+    start = SystemStart.new(staff_stack, parts, first?)
+    clef_x = start.line_x + @clef_pad
 
     clefs =
       for %{staff: {_part_id, kind}} = place <- staff_stack do
@@ -50,12 +48,8 @@ defmodule DrawMusic.Engraving.Header do
     {time, time_end} = header_time(ctx, key_end, first?, staff_stack)
 
     %__MODULE__{
-      items:
-        [
-          %Brace{x: 0, y1: 0, y2: bottom},
-          SystemFrame.barline(line_x, Smufl.default("thinBarlineThickness"), {0, bottom})
-        ] ++ clefs ++ key ++ time,
-      line_x: line_x,
+      items: start.items ++ clefs ++ key ++ time,
+      line_x: start.line_x,
       width: time_end + @header_pad
     }
   end
