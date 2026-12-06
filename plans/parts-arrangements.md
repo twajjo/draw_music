@@ -266,3 +266,19 @@ Each PR keeps a one-part grand score working exactly as today.
   multi-part score can be made in the UI until PR 10, so multi-part
   results are checked by exporting a test score to SVG (a scratch script
   building a `Version` in memory and calling `Score.Export.svg/1`).
+- **PR 7, the bracket, braces and part names (decided 2026-12-06 with
+  the user):**
+  - Names sit in the left margin, right-aligned and centred on each
+    part's staves: the full name on the first system, the short name (or
+    the name, if there's none) after. Each system is indented just enough
+    for its names.
+  - Names and the bracket appear only with 2+ parts. A one-part score
+    looks as published solo music does: a grand staff keeps its brace and
+    opening bar line, and a single staff has neither.
+  - From left to right: names, a brace for each grand part, the bracket
+    (a thick line with the `bracketTop`/`bracketBottom` hooks) joining all
+    the parts, then the opening bar line.
+  - As built: `SystemStart` (the system's left edge, with the brace code
+    moved from `Header`/`SystemFrame`), the `PartName` item (drawn as
+    serif text), `StaffStack.parts/1`, and `Header.new/4` taking the
+    parts.

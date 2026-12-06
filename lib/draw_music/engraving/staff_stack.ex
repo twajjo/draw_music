@@ -36,10 +36,16 @@ defmodule DrawMusic.Engraving.StaffStack do
 
   @doc "Each part's span, from its first staff's top line to its last staff's bottom line."
   @spec part_spans(t()) :: [{number(), number()}]
-  def part_spans(stack) do
+  def part_spans(stack), do: Enum.map(parts(stack), &elem(&1, 1))
+
+  @doc "Each part in the stack, top to bottom: its id and its span (`part_spans/1`)."
+  @spec parts(t()) :: [{Ecto.UUID.t() | nil, {number(), number()}}]
+  def parts(stack) do
     stack
     |> Enum.chunk_by(fn %StaffPlace{staff: {part_id, _kind}} -> part_id end)
-    |> Enum.map(fn places -> {hd(places).top, List.last(places).top + Staff.height()} end)
+    |> Enum.map(fn [%StaffPlace{staff: {part_id, _kind}} | _rest] = places ->
+      {part_id, {hd(places).top, List.last(places).top + Staff.height()}}
+    end)
   end
 
   @doc """

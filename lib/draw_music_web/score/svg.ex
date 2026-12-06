@@ -10,7 +10,19 @@ defmodule DrawMusicWeb.Score.Svg do
   Selected notes, rests and tempo marks get the `selected` class.
   """
 
-  alias DrawMusic.Engraving.{Beam, Brace, Engraved, Glyph, Line, Smufl, System, TempoMark, Tie}
+  alias DrawMusic.Engraving.{
+    Beam,
+    Brace,
+    Engraved,
+    Glyph,
+    Line,
+    PartName,
+    Smufl,
+    System,
+    TempoMark,
+    Tie
+  }
+
   alias DrawMusicWeb.EditorSupport.ReadingAid
   alias DrawMusicWeb.Score.Piece
 
@@ -233,6 +245,22 @@ defmodule DrawMusicWeb.Score.Svg do
     ]
   end
 
+  # A part's name, ending at its x and centred on its staves.
+  defp item(%PartName{} = name, _selection, _range) do
+    [
+      "<text",
+      attr("class", "part-name"),
+      attr("x", n(name.x)),
+      attr("y", n(name.y + PartName.font_size() / 3)),
+      attr("font-family", "serif"),
+      attr("font-size", n(PartName.font_size())),
+      attr("text-anchor", "end"),
+      ">",
+      escape(name.text),
+      "</text>"
+    ]
+  end
+
   # The opening tempo marking, "Moderato ♩ = 100". It is the score's
   # settings, so it opens them (in the editor) rather than being selected
   # or dragged. Cut into runs of bars, only the run holding it gives it
@@ -432,6 +460,7 @@ defmodule DrawMusicWeb.Score.Svg do
   # (and clipping) its part.
   defp x_span(%Glyph{x: x}), do: {x, x}
   defp x_span(%Brace{x: x}), do: {x, x}
+  defp x_span(%PartName{x: x}), do: {x, x}
   defp x_span(%ReadingAid{x: x}), do: {x, x}
 
   defp x_span(%TempoMark{} = mark) do
