@@ -6,8 +6,8 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
   and the armed item (`DrawMusicWeb.EditorSupport.Geometry.ArmedPayload`).
   """
 
-  alias DrawMusic.Engraving.{Engraved, MeasureGeometry, Rests, Staff}
-  alias DrawMusic.Music.{Chords, Context, Duration, Pitch}
+  alias DrawMusic.Engraving.{Engraved, MeasureGeometry, Rests, Staff, StaffPlace}
+  alias DrawMusic.Music.{Chords, Context, Duration, Pitch, Staves}
   alias DrawMusicWeb.EditorSupport.{Armed, Arming}
   alias DrawMusicWeb.ScoreComponents
 
@@ -15,7 +15,7 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
     ArmedPayload,
     ChordShape,
     Payload,
-    StaffPositions,
+    StaffPayload,
     SystemPayload
   }
 
@@ -45,18 +45,17 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
 
   @doc "The geometry of an engraved layout, read against `ctx`."
   @spec encode(Engraved.t(), Context.t()) :: Payload.t()
-  def encode(%Engraved{} = engraved, %Context{} = ctx) do
+  def encode(%Engraved{systems: [first | _others] = systems}, %Context{} = ctx) do
     %Payload{
       systems:
-        for system <- engraved.systems do
+        for system <- systems do
           %SystemPayload{
             y: system.y,
             width: system.width,
-            measures: Enum.map(system.measures, &by_kind/1)
+            measures: Enum.map(system.measures, &by_key/1)
           }
         end,
-      staff_top: %StaffPositions{treble: Staff.top(:treble), bass: Staff.top(:bass)},
-      top_step: %StaffPositions{treble: Staff.top_step(:treble), bass: Staff.top_step(:bass)},
+      staves: Enum.map(hd(first.measures).stack, &staff_payload/1),
       padding: ScoreComponents.padding(),
       sf: ctx.sf,
       ppq: Duration.ppq(),
@@ -64,12 +63,12 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
     }
   end
 
-  # A measure's staves as the browser names them for now: by kind.
-  defp by_kind(%MeasureGeometry{} = geom) do
+  # A measure's staves as the browser names them: by key.
+  defp by_key(%MeasureGeometry{} = geom) do
     %{
       geom
-      | columns: Enum.map(geom.columns, &%{&1 | staves: kinds(&1.staves)}),
-        bar_rests: kinds(geom.bar_rests)
+      | columns: Enum.map(geom.columns, &%{&1 | staves: keys(&1.staves)}),
+        bar_rests: keys(geom.bar_rests)
     }
   end
 
@@ -101,5 +100,14 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
   defp degree_suffix(nil), do: ""
   defp degree_suffix(quality), do: Chords.name(quality)
 
-  defp kinds(staves), do: for({_part_id, kind} <- staves, uniq: true, do: kind)
+  defp keys(staves), do: Enum.map(staves, &Staves.key/1)
+
+  defp staff_payload(%StaffPlace{staff: {part_id, _kind} = staff} = place) do
+    %StaffPayload{
+      key: Staves.key(staff),
+      part: part_id,
+      top: place.top,
+      top_step: Staff.top_step(place)
+    }
+  end
 end

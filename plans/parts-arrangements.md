@@ -302,12 +302,20 @@ Each PR keeps a one-part grand score working exactly as today.
   - **9-0 (done, #125):** `priv/repo/sample_parts.exs` puts a flute,
     viola and piano score in a user's library, so the editor can be tried
     on stacked staves before the parts dialog.
-  - **9a:** inside the server, columns, bar rests and noteheads carry the
-    whole staff (`{part_id, kind}`). The browser is still sent kinds (the
-    geometry payload and `data-staff`), so nothing changes there.
+  - **9a (done, #126):** inside the server, columns, bar rests and
+    noteheads carry the whole staff (`{part_id, kind}`). The browser is
+    still sent kinds (the geometry payload and `data-staff`), so nothing
+    changes there.
   - **9b:** the browser names staves by key (`"<part id>:<kind>"`); the
-    payload's staff positions become maps by key; the staff under the
-    pointer is the nearest in the system; dragging crosses only within a
-    part; the playhead, selection band and Overlay zones span the stack;
-    events carry keys.
+    staff under the pointer is the nearest in the system; dragging crosses
+    only within a part; the playhead, selection band and Overlay zones span
+    the stack; events carry keys.
+    - As built: `Staves.key/1` and `Staves.parse_key/1` (never makes
+      atoms). The payload's `staff_top`/`top_step` maps became
+      `staves: [StaffPayload{key, part, top, top_step}]`, top to bottom.
+      `PlacementTarget` has a `part_id` (nil = the first part, as MIDI
+      entry), and `Placing` refuses a staff the score doesn't have.
+    - Still by kind: the note menu's "Put on the treble/bass staff". It
+      acts within the note's own part, so it is right for the piano, but
+      it should be hidden for one-staff parts (9c or PR 10).
   - **9c:** reading aids (staff letters, note names) on every staff.

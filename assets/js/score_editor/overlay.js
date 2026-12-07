@@ -5,7 +5,7 @@
 // (class "insertion-caret", by caret.js) are drawn there too, and clearing
 // leaves them.
 
-import {keyAlter, ledgerSteps, stepY} from "./geometry"
+import {keyAlter, ledgerSteps, stackSpan, staffOf, stepY} from "./geometry"
 import {chordAt} from "./chord"
 import {playheadSpan} from "./playhead"
 import {coverage, zones} from "./zones"
@@ -22,8 +22,8 @@ const NAME_GAP = 2.2
 const NAME_SIZE = 1.6
 // The paper-colored outline around each letter (staff spaces).
 const NAME_OUTLINE = 0.35
-// A band's highlight reaches this far (staff spaces) above and below the
-// grand staff; a staff is four spaces tall.
+// A band's highlight reaches this far (staff spaces) above the first staff
+// and below the last; a staff is four spaces tall.
 const BAND_PAD = 1.5
 const STAFF_SPACES = 4
 // What clear() leaves: lines other modules own.
@@ -126,7 +126,8 @@ export class Overlay {
     }
 
     const rest = armed.kind === "rest"
-    const y = rest ? stepY(geometry, t.staff, geometry.top_step[t.staff] - 4) : stepY(geometry, t.staff, t.step)
+    const middle = staffOf(geometry, t.staff).top_step - 4
+    const y = stepY(geometry, t.staff, rest ? middle : t.step)
 
     if (!rest) {
       ledgerLines(g, geometry, t.staff, t.step, x)
@@ -163,7 +164,7 @@ export class Overlay {
   // cover from its zone highlighted (into the next bar for a piece tied
   // over the bar line).
   zones(geometry, armed, t) {
-    const top = geometry.staff_top[t.staff] - ZONE_PAD
+    const top = staffOf(geometry, t.staff).top - ZONE_PAD
     const height = STAFF_SPACES + 2 * ZONE_PAD
 
     for (const zone of zones(t.measure, armed.grid).filter((z) => z.shaded)) {
@@ -195,8 +196,9 @@ export class Overlay {
     const systems = geometry.systems
     const from = systems.indexOf(first.at.system)
     const to = systems.indexOf(last.at.system)
-    const top = geometry.staff_top.treble - BAND_PAD
-    const bottom = geometry.staff_top.bass + STAFF_SPACES + BAND_PAD
+    const stack = stackSpan(geometry)
+    const top = stack.top - BAND_PAD
+    const bottom = stack.bottom + BAND_PAD
 
     for (let i = from; i <= to; i++) {
       const system = systems[i]

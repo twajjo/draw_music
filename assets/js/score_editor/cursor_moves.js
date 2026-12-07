@@ -3,7 +3,7 @@
 // DOM. Each returns the new tick, or null when the cursor can't go that way.
 //
 //   ← / →           to the previous or next place a note or rest starts,
-//                   on either staff (the score's end counts as one)
+//                   on any staff (the score's end counts as one)
 //   Ctrl+← / Ctrl+→ to the previous or next bar line
 //   ↑ / ↓           to the system above or below, at about the same place
 //                   across the page (Page layout; Strip has one system)
@@ -13,7 +13,7 @@ import {HEAD_WIDTH} from "./placing"
 import {endTick, playheadAt} from "./playhead"
 
 // Where a click on empty music at `point` (score coordinates) puts the
-// cursor: in front of the next note or rest in that bar, on either staff,
+// cursor: in front of the next note or rest in that bar, on any staff,
 // like a text cursor between letters, as placing in Insert mode does; past
 // the bar's last one, at the start of the next bar (the space after a bar's
 // last item is the next bar's). Null off the music.
@@ -22,8 +22,8 @@ export function cursorAt(geometry, point) {
   if (!at) return null
 
   const measure = at.measure
-  const items = ["treble", "bass"]
-    .flatMap((staff) => staffItems(geometry, measure, staff))
+  const items = geometry.staves
+    .flatMap((staff) => staffItems(geometry, measure, staff.key))
     .sort((a, b) => a.x - b.x)
   const next = insertColumn(items, point.x, HEAD_WIDTH)
   return measure.start_tick + (next ? next.offset : measure.capacity)

@@ -71,7 +71,7 @@ defmodule DrawMusicWeb.EditorModeTest do
     ]
 
     canvas_edits = [
-      {"place", %{"measure" => 0, "offset" => 1920, "staff" => "treble", "step" => 30}},
+      {"place", %{"measure" => 0, "offset" => 1920, "staff" => ":treble", "step" => 30}},
       {"move", %{"dir" => "up"}},
       {"move", %{"dir" => "right"}},
       {"drop", %{"ids" => [g], "steps" => 2}},

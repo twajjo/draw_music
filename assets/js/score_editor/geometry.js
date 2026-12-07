@@ -9,15 +9,31 @@ export const MAX_STEP = 56
 const SEMITONES = [0, 2, 4, 5, 7, 9, 11]
 const SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6] // F C G D A E B
 const FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3] // B E A D G C F
+// A staff is four spaces tall.
+const STAFF_SPACES = 4
 
 const mod = (n, m) => ((n % m) + m) % m
 
-// The system a y falls in: the one whose grand staff is closest.
+// The staff a key names ({key, part, top, top_step}; the score's staves
+// are `geometry.staves`, top to bottom, each named by its key:
+// "<part id>:<kind>").
+export function staffOf(geometry, key) {
+  return geometry.staves.find((s) => s.key === key)
+}
+
+// The top of a system's first staff and the bottom of its last, relative
+// to the system.
+export function stackSpan(geometry) {
+  const staves = geometry.staves
+  return {top: staves[0].top, bottom: staves[staves.length - 1].top + STAFF_SPACES}
+}
+
+// The system a y falls in: the one whose staves are closest.
 function systemAt(geometry, y) {
-  const bottom = geometry.staff_top.bass + 4
+  const {top, bottom} = stackSpan(geometry)
   let best = null
   for (const system of geometry.systems) {
-    const distance = Math.abs(y - (system.y + bottom / 2))
+    const distance = Math.abs(y - (system.y + (top + bottom) / 2))
     if (!best || distance < best.distance) best = {system, distance}
   }
   return best && best.system
@@ -91,45 +107,54 @@ export function insertColumn(items, x, head) {
   return items.find((c) => x < c.x + head) || null
 }
 
-// y of the middle of the gap between the staves, relative to a system.
-function gapMiddle(geometry) {
-  const top = geometry.staff_top
-  return (top.treble + 4 + top.bass) / 2
+// y of the middle of the gap between two staves, one above the other,
+// relative to a system.
+function gapMiddle(upper, lower) {
+  return (upper.top + STAFF_SPACES + lower.top) / 2
 }
 
-// The step a staff's position at the gap's middle has: the furthest into
-// the gap that staff keeps a note (the treble staff D3, the bass staff B4).
-function stepAtGapMiddle(geometry, staff) {
-  return geometry.top_step[staff] - Math.round((gapMiddle(geometry) - geometry.staff_top[staff]) * 2)
+// The step at y (relative to its system) on a staff, wherever y is.
+function stepAt(staff, y) {
+  return staff.top_step - Math.round((y - staff.top) * 2)
 }
 
 // The staff a moved note at `step` belongs on (as StaffCrossing.staff_for):
-// each staff keeps the notes on its half of the gap between the staves;
-// past that, the other one.
-export function staffFor(geometry, staff, step) {
-  if (staff === "bass" && step > stepAtGapMiddle(geometry, "bass")) return "treble"
-  if (staff === "treble" && step < stepAtGapMiddle(geometry, "treble")) return "bass"
-  return staff
+// each staff keeps the notes on its half of the gap to the next staff of
+// its part (the treble staff down to D3, the bass staff up to B4); past
+// that, that staff. A note never leaves its part.
+export function staffFor(geometry, key, step) {
+  const staves = geometry.staves
+  const i = staves.findIndex((s) => s.key === key)
+  const staff = staves[i]
+  const above = staves[i - 1]
+  const below = staves[i + 1]
+
+  if (below && below.part === staff.part && step < stepAt(staff, gapMiddle(staff, below))) return below.key
+  if (above && above.part === staff.part && step > stepAt(staff, gapMiddle(above, staff))) return above.key
+  return key
 }
 
-// The staff and step at y in a given system, for one dragged note: between
-// the staves, the staff whose half of the gap it is in, which is where the
-// note will stay when let go.
-export function staffStepAt(geometry, system, y) {
-  const staff = y - system.y < gapMiddle(geometry) ? "treble" : "bass"
+// The staff and step at y in a given system: the staff whose half of the
+// gap y is in, nearest the pointer. For one dragged note, only its own
+// part's staves (`part`), which is where the note will stay when let go.
+export function staffStepAt(geometry, system, y, part) {
+  const staves = part === undefined ? geometry.staves : geometry.staves.filter((s) => s.part === part)
+  const at = y - system.y
+  const nearest = staves.find((s, i) => i === staves.length - 1 || at < gapMiddle(s, staves[i + 1]))
+  const staff = nearest.key
   return {staff, step: stepOnStaff(geometry, system, staff, y)}
 }
 
 // The step at y on a given staff of a system (no switching staves), for
 // dragging several notes up and down together.
-export function stepOnStaff(geometry, system, staff, y) {
-  const raw = geometry.top_step[staff] - Math.round((y - system.y - geometry.staff_top[staff]) * 2)
+export function stepOnStaff(geometry, system, key, y) {
+  const raw = stepAt(staffOf(geometry, key), y - system.y)
   return Math.min(MAX_STEP, Math.max(MIN_STEP, raw))
 }
 
 // The step a notehead drawn at y (relative to its system) sits on.
-export function stepAtY(geometry, staff, y) {
-  return geometry.top_step[staff] - Math.round((y - geometry.staff_top[staff]) * 2)
+export function stepAtY(geometry, key, y) {
+  return stepAt(staffOf(geometry, key), y)
 }
 
 // The grid position nearest `offset`, leaving room for the value.
@@ -154,13 +179,14 @@ export function pitchOf(step, alter, sf) {
 }
 
 // y of a step on a staff, relative to its system.
-export function stepY(geometry, staff, step) {
-  return geometry.staff_top[staff] + (geometry.top_step[staff] - step) / 2
+export function stepY(geometry, key, step) {
+  const staff = staffOf(geometry, key)
+  return staff.top + (staff.top_step - step) / 2
 }
 
 // Steps of the ledger lines a step needs on its staff.
-export function ledgerSteps(geometry, staff, step) {
-  const top = geometry.top_step[staff]
+export function ledgerSteps(geometry, key, step) {
+  const top = staffOf(geometry, key).top_step
   const bottom = top - 8
   const steps = []
   for (let s = top + 2; s <= step; s += 2) steps.push(s)

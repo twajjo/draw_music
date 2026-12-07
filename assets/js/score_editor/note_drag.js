@@ -1,8 +1,8 @@
 // Dragging notes up and down (to another pitch, or one note alone to the
-// other staff) and tempo marks along the music. Plain functions over a
-// drag's state; the hook draws and sends what they give.
+// other staff of its part) and tempo marks along the music. Plain
+// functions over a drag's state; the hook draws and sends what they give.
 
-import {keyAlter, locate, staffFor, stepAtY, stepOnStaff, staffStepAt} from "./geometry"
+import {keyAlter, locate, staffFor, staffOf, stepAtY, stepOnStaff, staffStepAt} from "./geometry"
 import {nearestColumn} from "./hits"
 
 // A moved note keeps its accidental (as Editing.move_steps): the key's
@@ -41,7 +41,7 @@ export function startNoteDrag(scoreEl, geometry, hit) {
 export function aimNoteDrag(drag, geometry, point, modifier) {
   const {anchor} = drag
   const {staff, step} = drag.single
-    ? staffStepAt(geometry, anchor.system, point.y)
+    ? staffStepAt(geometry, anchor.system, point.y, staffOf(geometry, anchor.staff).part)
     : {staff: anchor.staff, step: stepOnStaff(geometry, anchor.system, anchor.staff, point.y)}
   const delta = step - anchor.step
 
