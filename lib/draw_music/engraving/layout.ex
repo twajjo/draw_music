@@ -199,7 +199,7 @@ defmodule DrawMusic.Engraving.Layout do
   # previous one needs.
   defp natural_geometry(measure, index, {start, capacity}, scale, staff_stack) do
     starts =
-      [{0, nil} | Enum.map(measure.notes ++ measure.rests, &{&1.offset, &1.staff})]
+      [{0, nil} | Enum.map(measure.notes ++ measure.rests, &{&1.offset, Staves.of_event(&1)})]
       |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
       |> Enum.map(fn {offset, staves} ->
         {offset, staves |> Enum.reject(&is_nil/1) |> Enum.uniq()}
@@ -233,12 +233,7 @@ defmodule DrawMusic.Engraving.Layout do
       scale: scale,
       gap: @insert_gap,
       columns: columns,
-      bar_rests:
-        for(
-          {_part_id, kind} <-
-            Rests.bar_rest_staves(measure, capacity, StaffStack.staves(staff_stack)),
-          do: kind
-        ),
+      bar_rests: Rests.bar_rest_staves(measure, capacity, StaffStack.staves(staff_stack)),
       stack: staff_stack
     }
   end

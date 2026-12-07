@@ -93,12 +93,12 @@ defmodule DrawMusic.Engraving.LayoutTest do
 
     test "the geometry names the staves drawn as a bar rest, which sits where it's drawn" do
       [measure] = Layout.layout(Score.new(), @ctx).systems |> hd() |> Map.get(:measures)
-      assert measure.bar_rests == [:treble, :bass]
+      assert kinds(measure.bar_rests) == [:treble, :bass]
 
       {score, _id} = place("C5", %{})
       layout = Layout.layout(score, @ctx)
       [measure] = layout.systems |> hd() |> Map.get(:measures)
-      assert measure.bar_rests == [:bass]
+      assert kinds(measure.bar_rests) == [:bass]
 
       # The bass's whole rest is drawn centred, not at beat 1's column.
       [%{x: rest_x}] = Enum.filter(role(layout, :rest), &(&1.glyph == :restWhole))
@@ -144,7 +144,7 @@ defmodule DrawMusic.Engraving.LayoutTest do
 
       offsets = Enum.map(geom.columns, & &1.offset)
       assert offsets == [0, 960, 1920]
-      assert %{staves: [:bass, :treble]} = Enum.at(geom.columns, 1)
+      assert kinds(Enum.at(geom.columns, 1).staves) == [:bass, :treble]
 
       for [a, b] <- Enum.chunk_every(geom.columns, 2, 1, :discard) do
         assert b.x - a.x >= geom.gap + 2
@@ -259,6 +259,9 @@ defmodule DrawMusic.Engraving.LayoutTest do
   defp items(layout, filter) do
     for system <- layout.systems, item <- system.items, filter.(item), do: item
   end
+
+  # The kinds of `staves` (each `{part_id, kind}`), in order.
+  defp kinds(staves), do: Enum.map(staves, fn {_part_id, kind} -> kind end)
 
   defp place(score \\ Score.new(), ctx \\ @ctx, index \\ 0, spn, attrs) do
     note!(score, ctx, index, spn, Map.merge(%{staff: :treble, offset: 0, value: :quarter}, attrs))

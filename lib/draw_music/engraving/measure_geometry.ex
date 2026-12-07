@@ -11,7 +11,7 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
   `content_x` is beat 1 and `content_end` the end of the last column's
   space. A measure with no columns maps linearly with `scale` (staff spaces
   per tick). `bar_rests` are the staves drawn as one whole rest centred in
-  the bar (`DrawMusic.Engraving.Rests.bar_rest_staves/2`), by kind.
+  the bar (`DrawMusic.Engraving.Rests.bar_rest_staves/2`).
 
   `stack` is where the score's staves sit (`DrawMusic.Engraving.StaffStack`),
   which the engraver draws each staff by; it stays on the server.
@@ -58,7 +58,7 @@ defmodule DrawMusic.Engraving.MeasureGeometry do
           scale: float(),
           gap: float(),
           columns: [Column.t()],
-          bar_rests: [DrawMusic.Music.Note.staff()],
+          bar_rests: [DrawMusic.Music.Staves.t()] | [DrawMusic.Music.Part.staff_kind()],
           stack: DrawMusic.Engraving.StaffStack.t()
         }
 

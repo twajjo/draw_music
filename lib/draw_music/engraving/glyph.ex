@@ -20,7 +20,7 @@ defmodule DrawMusic.Engraving.Glyph do
           x: number(),
           y: number(),
           id: Ecto.UUID.t() | nil,
-          staff: :treble | :bass | nil,
+          staff: DrawMusic.Music.Staves.t() | nil,
           alter: -2..2 | nil,
           sign: -2..2 | nil
         }

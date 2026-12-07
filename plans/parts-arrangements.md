@@ -298,3 +298,16 @@ Each PR keeps a one-part grand score working exactly as today.
   export, the opening tempo's metronome note overlaps the end of
   "Moderato". It may only be the local renderer's font metrics; it needs
   a check in a browser.
+- **PR 9, split (agreed 2026-12-06):**
+  - **9-0 (done, #125):** `priv/repo/sample_parts.exs` puts a flute,
+    viola and piano score in a user's library, so the editor can be tried
+    on stacked staves before the parts dialog.
+  - **9a:** inside the server, columns, bar rests and noteheads carry the
+    whole staff (`{part_id, kind}`). The browser is still sent kinds (the
+    geometry payload and `data-staff`), so nothing changes there.
+  - **9b:** the browser names staves by key (`"<part id>:<kind>"`); the
+    payload's staff positions become maps by key; the staff under the
+    pointer is the nearest in the system; dragging crosses only within a
+    part; the playhead, selection band and Overlay zones span the stack;
+    events carry keys.
+  - **9c:** reading aids (staff letters, note names) on every staff.

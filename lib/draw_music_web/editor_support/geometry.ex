@@ -6,7 +6,7 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
   and the armed item (`DrawMusicWeb.EditorSupport.Geometry.ArmedPayload`).
   """
 
-  alias DrawMusic.Engraving.{Engraved, Rests, Staff}
+  alias DrawMusic.Engraving.{Engraved, MeasureGeometry, Rests, Staff}
   alias DrawMusic.Music.{Chords, Context, Duration, Pitch}
   alias DrawMusicWeb.EditorSupport.{Armed, Arming}
   alias DrawMusicWeb.ScoreComponents
@@ -49,7 +49,11 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
     %Payload{
       systems:
         for system <- engraved.systems do
-          %SystemPayload{y: system.y, width: system.width, measures: system.measures}
+          %SystemPayload{
+            y: system.y,
+            width: system.width,
+            measures: Enum.map(system.measures, &by_kind/1)
+          }
         end,
       staff_top: %StaffPositions{treble: Staff.top(:treble), bass: Staff.top(:bass)},
       top_step: %StaffPositions{treble: Staff.top_step(:treble), bass: Staff.top_step(:bass)},
@@ -57,6 +61,15 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
       sf: ctx.sf,
       ppq: Duration.ppq(),
       bar_rest_width: Rests.bar_rest_width()
+    }
+  end
+
+  # A measure's staves as the browser names them for now: by kind.
+  defp by_kind(%MeasureGeometry{} = geom) do
+    %{
+      geom
+      | columns: Enum.map(geom.columns, &%{&1 | staves: kinds(&1.staves)}),
+        bar_rests: kinds(geom.bar_rests)
     }
   end
 
@@ -87,4 +100,6 @@ defmodule DrawMusicWeb.EditorSupport.Geometry do
 
   defp degree_suffix(nil), do: ""
   defp degree_suffix(quality), do: Chords.name(quality)
+
+  defp kinds(staves), do: for({_part_id, kind} <- staves, uniq: true, do: kind)
 end

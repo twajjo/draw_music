@@ -234,7 +234,7 @@ defmodule DrawMusic.Engraving.Notes do
       top_y: top_y,
       bottom_y: bottom_y,
       items:
-        Enum.map(heads, &notehead(&1, glyph, staff, accidentals)) ++
+        Enum.map(heads, &notehead(&1, glyph, {part_id, staff}, accidentals)) ++
           ledgers(heads, place, left, right) ++
           dots(heads, right) ++ accidentals(heads, left, accidentals),
       anchors:
