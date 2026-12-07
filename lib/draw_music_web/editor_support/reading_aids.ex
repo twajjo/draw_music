@@ -47,7 +47,7 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
   """
   @spec note_names([struct()], :always | :when_selected) :: [ReadingAid.t()]
   def note_names(items, shown) do
-    for %Glyph{role: :notehead, staff: staff} = head <- items, staff != nil do
+    for %Glyph{role: :notehead, staff: {_part_id, staff}} = head <- items do
       step = Staff.top_step(staff) - round((head.y - Staff.top(staff)) * 2)
 
       %ReadingAid{

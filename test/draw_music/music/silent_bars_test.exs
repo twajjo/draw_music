@@ -20,7 +20,7 @@ defmodule DrawMusic.Music.SilentBarsTest do
 
         layout = Layout.layout(session.score, ctx)
         [geometry] = layout.systems |> hd() |> Map.get(:measures)
-        assert geometry.bar_rests == [:treble, :bass]
+        assert [{_part, :treble}, {_part_too, :bass}] = geometry.bar_rests
 
         assert [%{glyph: :restWhole} = a, %{glyph: :restWhole} = b] = rests(layout)
         assert Enum.sort([a.id, b.id]) == Enum.sort(first_ids(measure))
