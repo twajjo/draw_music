@@ -1,8 +1,7 @@
 defmodule DrawMusicWeb.EditorSupport.GeometryStavesTest do
   @moduledoc """
-  Engraving names each staff with its part; until the browser knows where
-  each part's staves are (`plans/parts-arrangements.md`, PR 9b), the
-  geometry it is sent names them by kind, as it always has.
+  Engraving names each staff with its part, and the geometry the browser
+  is sent names it by key (`DrawMusic.Music.Staves.key/1`).
   """
   use ExUnit.Case, async: true
 
@@ -32,15 +31,33 @@ defmodule DrawMusicWeb.EditorSupport.GeometryStavesTest do
     assert measure.bar_rests == [{ctx.piano, :treble}]
   end
 
-  test "the browser is sent the staves by kind", ctx do
+  test "the browser is sent the staves by key", ctx do
     payload = Geometry.encode(ctx.engraved, @ctx)
     [measure] = hd(payload.systems).measures
+    flute_treble = "#{ctx.flute}:treble"
+    piano_treble = "#{ctx.piano}:treble"
+    piano_bass = "#{ctx.piano}:bass"
 
-    assert [[:treble], [:bass]] =
+    assert [[^flute_treble], [^piano_bass]] =
              for(column <- measure.columns, column.staves != [], do: column.staves)
 
-    assert measure.bar_rests == [:treble]
+    assert measure.bar_rests == [piano_treble]
     assert %{"systems" => [_system]} = payload |> Jason.encode!() |> Jason.decode!()
+  end
+
+  test "the browser is sent every staff, top to bottom, with its part", ctx do
+    staves = Geometry.encode(ctx.engraved, @ctx).staves
+
+    assert Enum.map(staves, &{&1.key, &1.part}) == [
+             {"#{ctx.flute}:treble", ctx.flute},
+             {"#{ctx.piano}:treble", ctx.piano},
+             {"#{ctx.piano}:bass", ctx.piano}
+           ]
+
+    assert staves
+           |> Enum.map(& &1.top)
+           |> Enum.chunk_every(2, 1, :discard)
+           |> Enum.all?(fn [a, b] -> a < b end)
   end
 
   defp note(part_id, staff, offset) do

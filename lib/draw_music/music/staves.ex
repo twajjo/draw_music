@@ -12,6 +12,8 @@ defmodule DrawMusic.Music.Staves do
 
   alias DrawMusic.Music.{Note, Part, Rest, Score}
 
+  @kinds Map.new(Part.staff_kinds(), &{Atom.to_string(&1), &1})
+
   @typedoc "A staff: its part's id and its kind within the part."
   @type t :: {Ecto.UUID.t(), Part.staff_kind()}
 
@@ -33,7 +35,34 @@ defmodule DrawMusic.Music.Staves do
     for %Part{id: id} = part <- parts, staff <- Part.staves(part), do: {id, staff}
   end
 
+  @doc """
+  A staff named as text, `"<part id>:<kind>"` (the part left empty for a
+  score without parts yet): how the editor's browser names it.
+  """
+  @spec key(t() | {nil, Part.staff_kind()}) :: String.t()
+  def key({part_id, kind}), do: "#{part_id}:#{kind}"
+
   @doc "The staff a note or rest is on."
   @spec of_event(Note.t() | Rest.t()) :: t()
   def of_event(%{part_id: part_id, staff: staff}), do: {part_id, staff}
+
+  @doc """
+  The staff `key/1` names, or `:error` for text that names none (any
+  string from a browser is safe: kinds are matched, never made into atoms).
+  """
+  @spec parse_key(term()) :: {:ok, t() | {nil, Part.staff_kind()}} | :error
+  def parse_key(key) when is_binary(key) do
+    with [part, kind] <- String.split(key, ":"),
+         {:ok, kind} <- Map.fetch(@kinds, kind),
+         {:ok, part_id} <- part_id(part) do
+      {:ok, {part_id, kind}}
+    else
+      _invalid -> :error
+    end
+  end
+
+  def parse_key(_key), do: :error
+
+  defp part_id(""), do: {:ok, nil}
+  defp part_id(part), do: Ecto.UUID.cast(part)
 end

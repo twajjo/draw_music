@@ -72,10 +72,18 @@ defmodule DrawMusicWeb.EditorPlaceTest do
     arm(view, "quarter")
 
     for bad <- [
-          %{"measure" => 0, "offset" => 0, "staff" => "alto", "step" => 28},
-          %{"measure" => 0, "offset" => 0, "staff" => "treble", "step" => "x"},
-          %{"measure" => 0, "offset" => 0, "staff" => "treble", "step" => 28, "alter" => 9},
-          %{"measure" => -1, "offset" => 0, "staff" => "treble", "step" => 28}
+          %{"measure" => 0, "offset" => 0, "staff" => "treble", "step" => 28},
+          %{"measure" => 0, "offset" => 0, "staff" => ":alto", "step" => 28},
+          %{"measure" => 0, "offset" => 0, "staff" => ":trumpet", "step" => 28},
+          %{
+            "measure" => 0,
+            "offset" => 0,
+            "staff" => "#{Ecto.UUID.generate()}:treble",
+            "step" => 28
+          },
+          %{"measure" => 0, "offset" => 0, "staff" => ":treble", "step" => "x"},
+          %{"measure" => 0, "offset" => 0, "staff" => ":treble", "step" => 28, "alter" => 9},
+          %{"measure" => -1, "offset" => 0, "staff" => ":treble", "step" => 28}
         ] do
       canvas_hook(view, "place", bad)
     end
@@ -89,7 +97,7 @@ defmodule DrawMusicWeb.EditorPlaceTest do
     arm(view, "quarter")
     place(view, 0, 0, "C4")
     arm(view, "whole")
-    place(view, 0, 0, "C3", staff: "bass")
+    place(view, 0, 0, "C3", staff: ":bass")
 
     placing_mode(view, :insert)
     arm(view, "quarter")

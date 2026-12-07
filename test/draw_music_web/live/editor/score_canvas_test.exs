@@ -69,11 +69,11 @@ defmodule DrawMusicWeb.Editor.ScoreCanvasTest do
     view = host(conn, setup, %{armed: armed, insert?: false})
     {step, _alter} = pitch!("G4")
 
-    hook(view, "place", %{"measure" => 0, "offset" => 2880, "staff" => "treble", "step" => step})
+    hook(view, "place", %{"measure" => 0, "offset" => 2880, "staff" => ":treble", "step" => step})
     assert_receive {:component_sent, {:editor, {:edit, fun, :follow}}}
     assert {0, 2880, "G4", :quarter, 0} in edited(fun, setup.session)
 
-    hook(view, "place", %{"measure" => -1, "offset" => 0, "staff" => "treble", "step" => step})
+    hook(view, "place", %{"measure" => -1, "offset" => 0, "staff" => ":treble", "step" => step})
     assert_receive {:component_sent, {:editor, {:flash, :error, _message}}}
   end
 
@@ -131,7 +131,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvasTest do
     view = host(conn, setup, %{editor_mode: :play, armed: %Armed{kind: :note, value: :quarter}})
     hook(view, "open_menu", %{"id" => setup.c4, "x" => 10, "y" => 10})
     hook(view, "open_settings", %{})
-    hook(view, "place", %{"measure" => 0, "offset" => 0, "staff" => "treble", "step" => 30})
+    hook(view, "place", %{"measure" => 0, "offset" => 0, "staff" => ":treble", "step" => 30})
     hook(view, "add_measure", %{})
     refute_received {:component_sent, _anything}
 

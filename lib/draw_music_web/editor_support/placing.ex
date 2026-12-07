@@ -43,18 +43,26 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
   end
 
   @doc """
-  The target of a `place` event, or `:error` for anything malformed.
-  `alter` is nil unless the user held a modifier.
+  The target of a `place` event, or `:error` for anything malformed. The
+  staff is named by its key (`DrawMusic.Music.Staves.key/1`); `alter` is
+  nil unless the user held a modifier.
   """
   @spec parse(map()) :: {:ok, PlacementTarget.t()} | :error
   def parse(params) do
     with {:ok, measure} <- non_neg(params["measure"]),
          {:ok, offset} <- non_neg(params["offset"]),
-         staff when not is_nil(staff) <- Map.get(@staves, params["staff"]),
+         {:ok, {part_id, staff}} <- Staves.parse_key(params["staff"]),
          {:ok, step} <- int(params["step"]),
          {:ok, alter} <- optional_alter(params["alter"]) do
       {:ok,
-       %PlacementTarget{measure: measure, offset: offset, staff: staff, step: step, alter: alter}}
+       %PlacementTarget{
+         measure: measure,
+         offset: offset,
+         part_id: part_id,
+         staff: staff,
+         step: step,
+         alter: alter
+       }}
     else
       _ -> :error
     end
@@ -208,6 +216,7 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
   # covers.
   defp placement(armed, target, insert?) do
     %Placement{
+      part_id: target.part_id,
       staff: target.staff,
       offset: target.offset,
       value: armed.value,
@@ -220,7 +229,8 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
   # The bar added if the target is just past the end, and in Insert the
   # landing found and room made: the target to place at.
   defp prepare(score, ctx, armed, target, insert?, lock) do
-    with {:ok, score} <- bar_for(score, ctx, target),
+    with :ok <- staff_in(score, target),
+         {:ok, score} <- bar_for(score, ctx, target),
          {:ok, start} <- start_of(score, ctx, target),
          {:ok, score, target, start} <- landing(score, ctx, target, start, insert?),
          {:ok, score} <- make_room(score, ctx, armed, target, start, insert?, lock) do
@@ -251,9 +261,21 @@ defmodule DrawMusicWeb.EditorSupport.Placing do
       else: Editing.append_measure(score, ctx)
   end
 
-  # The staff the pointer is on: of the first part, until the editor knows
-  # where each part's staves are (see `plans/parts-arrangements.md`, PR 9).
-  defp staff_of(score, %PlacementTarget{staff: kind}), do: {Staves.first_part_id(score), kind}
+  # Only a staff the score has can be placed on.
+  defp staff_in(score, target) do
+    case staff_of(score, target) in Staves.of(score) do
+      true -> :ok
+      false -> {:error, :not_found}
+    end
+  end
+
+  # The staff the target is on: its part's (the first part's when it names
+  # none, as MIDI entry does).
+  defp staff_of(score, %PlacementTarget{part_id: nil, staff: kind}) do
+    {Staves.first_part_id(score), kind}
+  end
+
+  defp staff_of(_score, %PlacementTarget{part_id: part_id, staff: kind}), do: {part_id, kind}
 
   defp start_of(score, ctx, %PlacementTarget{measure: measure, offset: offset}) do
     case Enum.at(Timeline.bars(score, ctx), measure) do

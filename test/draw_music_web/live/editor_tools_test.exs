@@ -27,7 +27,7 @@ defmodule DrawMusicWeb.EditorToolsTest do
       put_notes(view, [{960, "C4"}])
       {step, _alter} = MusicHelpers.pitch!("G3")
 
-      canvas_hook(view, "drop", %{"ids" => [id_at(view, 960)], "staff" => "bass", "step" => step})
+      canvas_hook(view, "drop", %{"ids" => [id_at(view, 960)], "staff" => ":bass", "step" => step})
 
       [note] = hd(session_of(view).score.measures).notes
       assert {note.staff, note.offset} == {:bass, 960}
@@ -213,7 +213,7 @@ defmodule DrawMusicWeb.EditorToolsTest do
         "x" => 1,
         "y" => 1,
         "step" => 30,
-        "staff" => "treble"
+        "staff" => ":treble"
       })
 
       refute has_element?(view, "#context-menu")
@@ -258,7 +258,7 @@ defmodule DrawMusicWeb.EditorToolsTest do
       "x" => 100,
       "y" => 100,
       "step" => step,
-      "staff" => "treble"
+      "staff" => ":treble"
     })
 
     id

@@ -148,7 +148,7 @@ defmodule DrawMusicWeb.EditorSelectTest do
         "x" => 10,
         "y" => 10,
         "step" => 30,
-        "staff" => "treble"
+        "staff" => ":treble"
       })
 
       :ok

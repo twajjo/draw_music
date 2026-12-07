@@ -46,7 +46,7 @@ defmodule DrawMusicWeb.EditorSupport.ContextMenuTest do
   end
 
   test "the staff step under the pointer is kept; off the staves there is none" do
-    over_staff = Map.merge(@params, %{"staff" => "treble", "step" => 3})
+    over_staff = Map.merge(@params, %{"staff" => ":treble", "step" => 3})
 
     assert ContextMenu.for_event(@rest, over_staff).step == 3
     assert ContextMenu.for_event(@rest, @params).step == nil

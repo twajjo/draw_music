@@ -23,6 +23,7 @@ defmodule DrawMusicWeb.Score.Svg do
     Tie
   }
 
+  alias DrawMusic.Music.Staves
   alias DrawMusicWeb.EditorSupport.ReadingAid
   alias DrawMusicWeb.Score.Piece
 
@@ -178,7 +179,7 @@ defmodule DrawMusicWeb.Score.Svg do
       "<text",
       attr("id", dom_id(glyph)),
       attr("class", MapSet.member?(selection, glyph.id) && "selected"),
-      attr("data-staff", staff_kind(glyph.staff)),
+      attr("data-staff", glyph.staff && Staves.key(glyph.staff)),
       attr("data-alter", glyph.alter),
       attr("x", n(glyph.x)),
       attr("y", n(glyph.y)),
@@ -355,10 +356,6 @@ defmodule DrawMusicWeb.Score.Svg do
   defp size(false, width, height, space) do
     [~s(class="block" width="), n(width * space), ~s(" height="), n(height * space), ~s(")]
   end
-
-  # A notehead's staff as the browser names it for now: by its kind.
-  defp staff_kind({_part_id, kind}), do: kind
-  defp staff_kind(nil), do: nil
 
   # Runs of bars, each starting at its first bar's left edge; the first and
   # last reach the score's edges.

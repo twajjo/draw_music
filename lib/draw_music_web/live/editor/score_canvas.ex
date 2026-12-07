@@ -50,7 +50,7 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
   import DrawMusicWeb.{EditorComponents, ScoreComponents}
   import DrawMusicWeb.ScoreCanvas.Surface
 
-  alias DrawMusic.Music.{Editing, Playback, Session, TempoEditing, Timeline}
+  alias DrawMusic.Music.{Editing, Playback, Session, Staves, TempoEditing, Timeline}
 
   alias DrawMusicWeb.EditorSupport.{Arming, Geometry, Placing}
   alias DrawMusicWeb.EditorSupport.{Commands, ContextMenu, TempoTarget}
@@ -139,15 +139,16 @@ defmodule DrawMusicWeb.Editor.ScoreCanvas do
     {:noreply, socket}
   end
 
-  # One note dragged on its own lands on whichever staff it was let go over.
-  def handle_event("drop", %{"ids" => [id], "staff" => staff, "step" => step} = params, socket)
+  # One note dragged on its own lands on whichever of its part's staves it
+  # was let go over (the browser offers only those).
+  def handle_event("drop", %{"ids" => [id], "staff" => key, "step" => step} = params, socket)
       when is_binary(id) and is_integer(step) do
-    case Placing.staff(staff) do
-      nil ->
-        :ok
-
-      staff ->
+    case Staves.parse_key(key) do
+      {:ok, {_part_id, staff}} ->
         Intent.notify({:edit, Commands.drop_on_staff(id, staff, step, alter(params)), :select})
+
+      :error ->
+        :ok
     end
 
     {:noreply, socket}

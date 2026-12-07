@@ -26,7 +26,9 @@ defmodule DrawMusicWeb.EditorHelpers do
   def notes_of(view), do: MusicHelpers.notes(session_of(view).score)
 
   @doc """
-  Places with the `place` hook event; `spn` like \"C4\".
+  Places with the `place` hook event; `spn` like \"C4\". The staff is a
+  key (`DrawMusic.Music.Staves.key/1`); one with no part, `\":bass\"`, is
+  the first part's.
   """
   def place(view, measure, offset, spn, opts \\ []) do
     {step, alter} = MusicHelpers.pitch!(spn)
@@ -35,7 +37,7 @@ defmodule DrawMusicWeb.EditorHelpers do
       %{
         "measure" => measure,
         "offset" => offset,
-        "staff" => Keyword.get(opts, :staff, "treble"),
+        "staff" => Keyword.get(opts, :staff, ":treble"),
         "step" => step
       }
       |> then(&if(Keyword.get(opts, :alter, false), do: Map.put(&1, "alter", alter), else: &1))

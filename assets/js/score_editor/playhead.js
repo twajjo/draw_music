@@ -1,7 +1,7 @@
 // Where the playback line goes, from the geometry the server sends
 // (EditorSupport.Geometry). Pure functions: no DOM.
 
-import {xAt} from "./geometry"
+import {stackSpan, xAt} from "./geometry"
 
 // The tick playback has reached `seconds` in, between the anchors the
 // server sends ([{seconds, tick}], first at 0 s; see TempoMap.anchors).
@@ -46,8 +46,9 @@ export function endTick(geometry) {
   return measure ? measure.start_tick + measure.capacity : 0
 }
 
-// The line's top and bottom, relative to its system: the grand staff with a
-// staff space to spare at each end.
+// The line's top and bottom, relative to its system: all the staves, with
+// a staff space to spare at each end.
 export function playheadSpan(geometry) {
-  return {top: geometry.staff_top.treble - 1, bottom: geometry.staff_top.bass + 5}
+  const {top, bottom} = stackSpan(geometry)
+  return {top: top - 1, bottom: bottom + 1}
 }
