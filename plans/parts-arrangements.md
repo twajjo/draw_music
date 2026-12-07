@@ -281,4 +281,20 @@ Each PR keeps a one-part grand score working exactly as today.
   - As built: `SystemStart` (the system's left edge, with the brace code
     moved from `Header`/`SystemFrame`), the `PartName` item (drawn as
     serif text), `StaffStack.parts/1`, and `Header.new/4` taking the
-    parts.
+    parts. Merged as #123.
+- **PR 8, the SVG export with parts (decided 2026-12-06 with the
+  user):**
+  - Engraving already draws the parts. The export adds what the piece is
+    scored for ("for Flute and Piano"), centred under the title and
+    subtitle.
+  - The line appears for every arrangement except the solo grand piano
+    (the one without a slug), so a one-part violin import says "for
+    Violin".
+  - The download file name (SVG and MIDI) carries the arrangement too:
+    `Waltz - G major - Flute and Piano - v1.svg`, since numbers restart in
+    each arrangement.
+  - The first `Score.Export` tests.
+- **Found while checking PR 7 (not fixed yet):** in renders of the
+  export, the opening tempo's metronome note overlaps the end of
+  "Moderato". It may only be the local renderer's font metrics; it needs
+  a check in a browser.

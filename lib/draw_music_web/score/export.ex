@@ -1,8 +1,10 @@
 defmodule DrawMusicWeb.Score.Export do
   @moduledoc """
   A version as a standalone SVG document for printing or sharing: page
-  layout, black on white, with the title and credits above the music and
-  Bravura embedded, so it renders the same without the font installed.
+  layout, black on white, with the title, what it is scored for ("for
+  Flute and Piano", left out for the solo grand piano) and the credits
+  above the music, and Bravura embedded, so it renders the same without
+  the font installed.
 
   Units are staff spaces; the document is sized in millimetres at 1.75 mm
   per staff space.
@@ -13,7 +15,7 @@ defmodule DrawMusicWeb.Score.Export do
   import DrawMusicWeb.ScoreComponents, only: [systems: 1, page_width: 0]
 
   alias DrawMusic.Engraving.Layout
-  alias DrawMusic.Library.{Composition, Key, Version}
+  alias DrawMusic.Library.{Arrangement, Composition, Key, Version}
   alias DrawMusic.Music.Context
   alias Phoenix.HTML.Safe
 
@@ -27,24 +29,31 @@ defmodule DrawMusicWeb.Score.Export do
   @margin 6
   @title_size 3.2
   @subtitle_size 2
+  @scored_for_size 1.8
   @credit_size 1.6
   # Vertical gaps, in staff spaces.
   @subtitle_gap 1
   @subtitle_drop 0.5
+  @scored_for_gap 1
   @credit_leading 0.6
   @credit_raise 2
   @music_gap 3
   # Decimal places kept in SVG numbers.
   @precision 3
 
-  @doc "Download filename, e.g. `Waltz - G major - v2.svg` (or `.mid`)."
+  @doc """
+  Download filename, e.g. `Waltz - G major - v2.svg` (or `.mid`), with
+  the arrangement in it unless it is the solo grand piano:
+  `Waltz - G major - Flute and Piano - v1.svg`.
+  """
   @spec filename(Version.t()) :: String.t()
   @spec filename(Version.t(), String.t()) :: String.t()
   def filename(
-        %Version{key: %Key{composition: composition} = key, number: number},
+        %Version{key: %Key{composition: composition} = key, number: number} = version,
         extension \\ "svg"
       ) do
-    "#{composition.name} - #{Key.name(key)} - v#{number}.#{extension}"
+    name = Enum.join([composition.name, Key.name(key)] ++ scored_for(version), " - ")
+    "#{name} - v#{number}.#{extension}"
   end
 
   @doc "The SVG document for a version with its key and composition loaded."
@@ -57,9 +66,11 @@ defmodule DrawMusicWeb.Score.Export do
       )
 
     lines = credit_lines(composition)
+    scored_for = scored_for(version)
+    scored_for_y = @margin + @title_size + subtitle_height(composition)
 
     top =
-      @margin + @title_size + subtitle_height(composition) + length(lines) * credit_line_height() +
+      scored_for_y + scored_for_height(scored_for) + length(lines) * credit_line_height() +
         @music_gap
 
     width = page_width() + 2 * @margin
@@ -67,6 +78,8 @@ defmodule DrawMusicWeb.Score.Export do
     assigns = %{
       layout: layout,
       composition: composition,
+      scored_for: scored_for,
+      scored_for_y: scored_for_y + @scored_for_size + @subtitle_drop,
       lines: lines,
       width: width,
       height: top + layout.height + @margin,
@@ -100,6 +113,15 @@ defmodule DrawMusicWeb.Score.Export do
             font-size={subtitle_size()}
           >
             {@composition.subtitle}
+          </text>
+          <text
+            :for={name <- @scored_for}
+            class="scored-for"
+            x={n(@width / 2)}
+            y={n(@scored_for_y)}
+            font-size={scored_for_size()}
+          >
+            for {name}
           </text>
           <text
             :for={{line, i} <- Enum.with_index(@lines)}
@@ -147,6 +169,20 @@ defmodule DrawMusicWeb.Score.Export do
 
   # LiveView marks template root tags with a valueless `phx-r` attribute.
   # That is fine in HTML but not in XML, which a standalone SVG must be.
+  # What a version is scored for, unless it is the solo grand piano (an
+  # arrangement without a slug): `["Flute and Piano"]` or `[]`.
+  defp scored_for(%Version{arrangement: %Arrangement{slug: slug} = arrangement})
+       when is_binary(slug) do
+    [Arrangement.name(arrangement)]
+  end
+
+  defp scored_for(%Version{}), do: []
+
+  defp scored_for_height([]), do: 0
+  defp scored_for_height([_name]), do: @scored_for_size + @scored_for_gap
+
+  defp scored_for_size, do: @scored_for_size
+
   defp strip_root_markers(svg), do: String.replace(svg, ~r/ phx-r(?=[\s>\/])/, "")
 
   defp subtitle_drop, do: @subtitle_drop
