@@ -12,6 +12,7 @@ defmodule DrawMusic.Music.Part do
   use Ecto.Schema
   import Ecto.Changeset
 
+  alias DrawMusic.Music.Instruments
   alias DrawMusic.Samples
 
   # The kinds of staff a part can be written on; a layout is one of them,
@@ -70,6 +71,23 @@ defmodule DrawMusic.Music.Part do
   @doc "The staff layouts a part can have."
   @spec layouts() :: [layout()]
   def layouts, do: @layouts
+
+  @doc """
+  A new part on `instrument`: named after it, with its short name and the
+  staff layout it is usually written on (`DrawMusic.Music.Instruments`).
+  """
+  @spec new(0..127) :: t()
+  def new(instrument) when instrument in 0..@max_program do
+    profile = Instruments.profile(instrument)
+
+    %__MODULE__{
+      id: Ecto.UUID.generate(),
+      name: Samples.instrument!(instrument).name,
+      short_name: profile.short_name,
+      instrument: instrument,
+      layout: profile.layout
+    }
+  end
 
   @doc """
   What sets an arrangement apart: each part's instrument and layout, in
