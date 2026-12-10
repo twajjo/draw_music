@@ -18,8 +18,20 @@ defmodule DrawMusic.Music.Editing.Moves do
   value: the selection is the selection.
   """
 
-  alias DrawMusic.Music.{Context, Editing, Entry, Fillers, Gaps, Rest, Score, Ties, Timeline}
   alias DrawMusic.Music.Editing.Rebuild
+
+  alias DrawMusic.Music.{
+    Context,
+    Editing,
+    Entry,
+    Fillers,
+    Gaps,
+    Rest,
+    Score,
+    Staves,
+    Ties,
+    Timeline
+  }
 
   @doc """
   Moves the notes and rests `ids` one step `:earlier` or `:later` (see the
@@ -93,7 +105,7 @@ defmodule DrawMusic.Music.Editing.Moves do
     end
   end
 
-  defp lane(entry), do: {entry.event.staff, entry.event.voice}
+  defp lane(entry), do: {Staves.of_event(entry.event), entry.event.voice}
 
   # The block moves by `distance`; the music it passes moves the other way
   # by the block's length, its rests rewritten.
