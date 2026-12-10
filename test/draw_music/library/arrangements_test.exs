@@ -1,7 +1,9 @@
 defmodule DrawMusic.Library.ArrangementsTest do
   @moduledoc """
-  Every version is in an arrangement of its key (one grand part on its
-  instrument, for now), numbered within it, and found by its address.
+  Every version is in an arrangement of its key (its score's parts; a
+  score without parts has one grand part on the version's instrument),
+  numbered within it, and found by its address. A saved version stays in
+  its arrangement (see `DrawMusic.Library.SavingPartsTest`).
   """
   use DrawMusic.DataCase, async: true
 
@@ -34,19 +36,6 @@ defmodule DrawMusic.Library.ArrangementsTest do
 
     assert same.arrangement_id == version.arrangement_id
     refute flute.arrangement_id == version.arrangement_id
-  end
-
-  test "saving a new instrument moves the version to that instrument's arrangement, under its next number",
-       %{scope: scope} do
-    version = scope |> version_fixture() |> Repo.preload(key: :composition)
-
-    {:ok, _violin} =
-      Library.save_new_version(scope, version.key, version_attrs(%{instrument: 40}))
-
-    {:ok, saved} = Library.save_version(scope, version, %{instrument: 40})
-
-    assert saved.arrangement.signature == "40:grand"
-    assert saved.number == 2
   end
 
   test "each arrangement numbers its own versions", %{scope: scope} do

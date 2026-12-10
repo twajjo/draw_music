@@ -3,7 +3,7 @@ defmodule DrawMusic.Music.SessionTest do
 
   import DrawMusic.MusicHelpers
 
-  alias DrawMusic.Music.{Context, Editing, Score, Session, Timeline}
+  alias DrawMusic.Music.{Context, Editing, Part, Score, Session, Timeline}
 
   @ctx %Context{}
 
@@ -13,6 +13,12 @@ defmodule DrawMusic.Music.SessionTest do
 
   test "a score with no measures starts with one empty bar" do
     assert [_one] = Session.new(%Score{measures: []}, @ctx).score.measures
+  end
+
+  test "a score with no measures keeps its parts" do
+    parts = [Part.new(73), Part.grand(0)]
+
+    assert Session.new(%Score{parts: parts, measures: []}, @ctx).score.parts == parts
   end
 
   test "an edit can be undone and redone", %{session: session} do

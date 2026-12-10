@@ -3,6 +3,10 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
   Save, with a menu for Save as new version (stored versions only) and Save
   as new composition, and a dot when there are unsaved changes.
 
+  A version's parts are fixed once saved: while the score's parts are
+  scored for something else (`DrawMusic.Library.parts_changed?/2`), Save
+  reads "Save as new version" and saves one.
+
   A standalone LiveComponent: it stores the score itself and tells the
   editor the result through `DrawMusicWeb.Editor.Intent`.
 
@@ -28,6 +32,7 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
   alias DrawMusic.Accounts.Scope
   alias DrawMusic.Library
   alias DrawMusic.Library.Version
+  alias DrawMusic.Music.Score
   alias DrawMusicWeb.Dropdown
   alias DrawMusicWeb.Editor.Intent
   alias DrawMusicWeb.EditorSupport.Saving
@@ -86,11 +91,11 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
         <button
           id="save"
           type="button"
-          phx-click="save"
+          phx-click={if(@parts_changed?, do: "save_new_version", else: "save")}
           phx-target={@myself}
           class="join-item btn btn-primary btn-sm h-auto"
         >
-          Save
+          {if(@parts_changed?, do: "Save as new version", else: "Save")}
         </button>
         <.more_ways saved?={@version.id != nil} target={@myself} />
       </div>
@@ -104,7 +109,8 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
     {:ok,
      socket
      |> assign(Map.take(assigns, [:id, :scope, :version, :version_attrs]))
-     |> assign(:dirty?, Map.get(assigns, :dirty?, false))}
+     |> assign(:dirty?, Map.get(assigns, :dirty?, false))
+     |> assign(:parts_changed?, parts_changed?(assigns.version, assigns.version_attrs))}
   end
 
   def update(_assigns, _socket) do
@@ -162,6 +168,14 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
     </Dropdown.dropdown>
     """
   end
+
+  # The editor's score is a `%Score{}`; attrs without one are left to
+  # `Library.save_version/3` to check.
+  defp parts_changed?(version, %{score: %Score{} = score}) do
+    Library.parts_changed?(version, score)
+  end
+
+  defp parts_changed?(_version, _attrs), do: false
 
   defp refused(changeset) do
     Intent.notify({:flash, :error, Saving.error_message(changeset)})

@@ -22,11 +22,13 @@ defmodule DrawMusicWeb.EditorLive.Versions do
 
   alias DrawMusic.Library
   alias DrawMusic.Library.{Key, Version}
-  alias DrawMusic.Music.{Context, Part, Rekey, Session, Transpose}
+  alias DrawMusic.Music.{Context, Part, Rekey, Score, Session, Transpose}
   alias DrawMusicWeb.Editor.{Messages, VersionExtras}
   alias DrawMusicWeb.EditorLive.{Edit, KeepDraft}
   alias DrawMusicWeb.EditorSupport.{Saving, Settings}
   alias Phoenix.LiveView.Socket
+
+  @own_instruments "Each part has its own instrument: the score's instruments are kept"
 
   @doc "Attaches the hook."
   @spec attach(Socket.t()) :: Socket.t()
@@ -36,7 +38,8 @@ defmodule DrawMusicWeb.EditorLive.Versions do
     case Settings.apply(socket.assigns.session, fields) do
       {:ok, session} ->
         %{extras: old} = socket.assigns
-        extras = %VersionExtras{tempo_text: fields.tempo_text, instrument: fields.instrument}
+        {instrument, socket} = instrument_for(socket, session, fields.instrument)
+        extras = %VersionExtras{tempo_text: fields.tempo_text, instrument: instrument}
 
         socket
         |> assign(
@@ -60,11 +63,15 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   defp in_new_key(socket, sf, mode) do
     %{current_scope: scope, composition: composition, version: old} = socket.assigns
     attrs = Settings.version_attrs(socket.assigns.session, socket.assigns.extras)
-    # The same instrumentation in the new key: until parts can be edited,
-    # one grand-staff part on the version's instrument.
-    parts = [Part.grand(attrs.instrument)]
 
-    case Library.save_in_arrangement(scope, composition, %{sf: sf, mode: mode}, parts, attrs) do
+    # The same parts in the new key.
+    case Library.save_in_arrangement(
+           scope,
+           composition,
+           %{sf: sf, mode: mode},
+           attrs.score.parts,
+           attrs
+         ) do
       {:ok, saved} ->
         message =
           "Saved as #{Key.name(sf, mode)} v#{saved.number} " <>
@@ -123,11 +130,12 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   # The playback instrument, made the version's: unsaved work until saved.
   defp info({:editor, {:instrument, program}}, socket) do
     %{session: session, extras: extras} = socket.assigns
+    {instrument, socket} = instrument_for(socket, session, program)
 
     {:halt,
      assign(socket,
-       session: touched(session, program, extras.instrument),
-       extras: %{extras | instrument: program}
+       session: touched(session, instrument, extras.instrument),
+       extras: %{extras | instrument: instrument}
      )}
   end
 
@@ -152,6 +160,22 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   end
 
   defp info(_message, socket), do: {:cont, socket}
+
+  # Until the parts dialog sets each part's instrument (PR 10f), only a
+  # score of one grand part takes the instrument chosen in Score settings
+  # or the transport (`Settings.version_attrs/2`); any other keeps its own,
+  # and says so.
+  defp instrument_for(socket, %Session{score: %Score{parts: [%Part{layout: :grand}]}}, chosen) do
+    {chosen, socket}
+  end
+
+  defp instrument_for(%{assigns: %{extras: %{instrument: same}}} = socket, _session, same) do
+    {same, socket}
+  end
+
+  defp instrument_for(%{assigns: %{extras: extras}} = socket, _session, _chosen) do
+    {extras.instrument, put_flash(socket, :info, @own_instruments)}
+  end
 
   # The page is left before it renders again, so its draft goes now.
   defp saved_and_open(socket, saved, message) do

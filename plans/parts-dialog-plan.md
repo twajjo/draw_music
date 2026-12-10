@@ -153,6 +153,8 @@ Rules (by part id): a part missing from the new list loses its notes and rests; 
 - Consumes: `Part.new/1`, `Instruments.profile/1`, `Editing.apply_parts/3`, `instrument_options()` from `LibraryComponents`.
 - Produces: `PartsDialog` attrs `id`, `parts :: [Part.t()]`; intents `{:parts, [Part.t()]}`, `:close`. Rows keyed by part id (`#part-<id>`); buttons `#parts-add`, `#parts-apply`, `#parts-cancel`, `#part-<id>-remove`, `#part-<id>-up`, `#part-<id>-down` (keyboard-reachable reordering; drag may call the same events). Picking a new instrument fills in its default short name and layout unless the user edited them; name repeats get " 2", " 3". Removing a part with notes asks inside the dialog ("Remove Viola and its notes?").
 
+Until 10f removes the settings instrument, Apply also sets `extras.instrument` to the first part's instrument; otherwise `Settings.version_attrs/2`'s stopgap would re-instrument a lone grand part back to the old settings instrument on save (10d review). Test: re-instrument a piano's one part in the dialog, Save, and the saved version has the new instrument.
+
 - [ ] **Step 1: Failing tests**: the dialog lists the sample's three parts in order; Add appends a piano part; up/down reorders; Apply sends `{:parts, parts}` (host receives it); removing the last part is disabled; in the editor, Apply of a flute → viola swap changes the score's parts, and Undo `"undo brings back a removed part with its notes"`; an out-of-range re-instrument shows the flash and keeps the dialog open.
 - [ ] **Step 2: Run**; expect failures.
 - [ ] **Step 3: Implement**; the component reads like a table of contents (`header`, `part_row` per part, `footer`).

@@ -42,8 +42,8 @@ defmodule DrawMusic.Library.Version do
     embeds_one :score, Score, on_replace: :delete, defaults_to_struct: true
 
     belongs_to :key, Key
-    # What it is scored for (its parts); the playback instrument above is
-    # its one part's until versions have several.
+    # What it is scored for (its score's parts); the playback instrument
+    # above is its first part's until each part plays its own.
     belongs_to :arrangement, Arrangement
 
     timestamps(type: :utc_datetime)
@@ -125,10 +125,14 @@ defmodule DrawMusic.Library.Version do
   @doc """
   The version with its score's parts: a score saved before parts gets one
   grand part on the version's instrument (see `DrawMusic.Music.Score`).
+  It plays on its first part's instrument, as it is saved.
   """
   @spec with_parts(t()) :: t()
   def with_parts(%__MODULE__{score: %Score{} = score, instrument: instrument} = version) do
-    %{version | score: Score.with_parts(score, instrument)}
+    %Score{parts: [%Part{instrument: first} | _others]} =
+      score = Score.with_parts(score, instrument)
+
+    %{version | score: score, instrument: first}
   end
 
   # A pickup bar is shorter than a full measure of a valid meter.
@@ -143,20 +147,19 @@ defmodule DrawMusic.Library.Version do
 
   defp pickup_error(changeset, _pickup, _num, _den), do: changeset
 
-  # Until parts can be edited, a score's one grand part follows the
-  # version's instrument (its name too); a score with none gets it.
-  defp one_part_on(%Score{parts: [%Part{layout: :grand} = part]} = score, instrument) do
-    %{score | parts: [%{Part.grand(instrument) | id: part.id}]}
-  end
-
-  defp one_part_on(%Score{} = score, _instrument), do: score
-
-  # Left alone while the score or instrument is invalid, so their errors stay.
+  # The score's parts are the version's: a score without them gets one
+  # grand part on the version's instrument, and the playback instrument is
+  # the first part's. Left alone while the score or instrument is invalid,
+  # so their errors stay.
   defp put_parts(%Ecto.Changeset{valid?: true} = changeset) do
     case {get_field(changeset, :score), get_field(changeset, :instrument)} do
       {%Score{} = score, instrument} when instrument in 0..@max_program ->
-        score = score |> Score.with_parts(instrument) |> one_part_on(instrument)
-        put_embed(changeset, :score, score)
+        %Score{parts: [%Part{instrument: first} | _others]} =
+          score = Score.with_parts(score, instrument)
+
+        changeset
+        |> put_embed(:score, score)
+        |> put_change(:instrument, first)
 
       _incomplete ->
         changeset

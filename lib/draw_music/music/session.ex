@@ -153,11 +153,14 @@ defmodule DrawMusic.Music.Session do
 
   @doc """
   A clean session over `score` read against `ctx`. A score with no measures
-  starts with one empty bar, so there is somewhere to write. Gaps are filled
+  starts with one empty bar (keeping its parts and tempos), so there is
+  somewhere to write. Gaps are filled
   with filler rests, so every rest drawn can be selected.
   """
   @spec new(Score.t(), Context.t()) :: t()
-  def new(%Score{measures: []}, %Context{} = ctx), do: new(Score.new(), ctx)
+  def new(%Score{measures: []} = score, %Context{} = ctx) do
+    new(%{score | measures: Score.new().measures}, ctx)
+  end
 
   def new(%Score{} = score, %Context{} = ctx) do
     %__MODULE__{score: Editing.fill_rests(score, ctx), ctx: ctx}

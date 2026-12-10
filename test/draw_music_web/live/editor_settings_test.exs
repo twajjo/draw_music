@@ -6,6 +6,8 @@ defmodule DrawMusicWeb.EditorSettingsTest do
   import DrawMusicWeb.EditorHelpers
 
   alias DrawMusic.Library
+  alias DrawMusic.Library.Arrangement
+  alias DrawMusic.Music.{Part, Score}
   alias DrawMusicWeb.LibraryComponents
 
   setup :register_and_log_in_user
@@ -65,6 +67,42 @@ defmodule DrawMusicWeb.EditorSettingsTest do
     assert to =~ ~r{/g-major/v/1$}
   end
 
+  test "a key change keeps the score's parts", %{conn: conn, scope: scope} do
+    parts = [Part.new(73), Part.grand(0)]
+    version = version_fixture(scope, version: %{score: %{Score.new() | parts: parts}})
+    composition_id = version.key.composition.id
+
+    {:ok, view, _html} =
+      live(conn, LibraryComponents.version_path(composition_id, version.key, 1))
+
+    apply_settings(view, %{"key" => "g-major", "instrument" => "73"})
+    view |> element("#transpose-up") |> render_click()
+
+    slug = Arrangement.slug_for(parts)
+    {to, _flash} = assert_redirect(view)
+    assert to =~ "/g-major/#{slug}/v/1"
+
+    saved = Library.get_version_by_number!(scope, composition_id, {1, :major}, slug, 1)
+    assert Part.signature(saved.score.parts) == Part.signature(parts)
+  end
+
+  test "a score of several parts keeps its instruments when one is chosen in settings", %{
+    conn: conn,
+    scope: scope
+  } do
+    parts = [Part.new(73), Part.grand(0)]
+    version = version_fixture(scope, version: %{score: %{Score.new() | parts: parts}})
+
+    {:ok, view, _html} =
+      live(conn, LibraryComponents.version_path(version.key.composition.id, version.key, 1))
+
+    apply_settings(view, %{"instrument" => "40"})
+
+    assert has_element?(view, "#version-instrument", "For Flute")
+    assert render(view) =~ "Each part has its own instrument"
+    refute has_element?(view, "#dirty-marker")
+  end
+
   test "a pickup as long as a bar is refused", %{conn: conn} do
     view = draft(conn)
     apply_settings(view, %{"pickup_beats" => "4"})
@@ -95,7 +133,7 @@ defmodule DrawMusicWeb.EditorSettingsTest do
       assert has_element?(view, "#settings-instrument option[value='73']")
     end
 
-    test "applying settings changes the instrument, and saving stores it",
+    test "a new instrument is a new arrangement: Save saves it as a new version",
          %{conn: conn, scope: scope} do
       version = version_fixture(scope)
 
@@ -106,9 +144,16 @@ defmodule DrawMusicWeb.EditorSettingsTest do
       apply_settings(view, %{"instrument" => "73"})
       assert has_element?(view, "#dirty-marker")
       assert has_element?(view, "#version-instrument", "For Flute")
-      view |> element("#save") |> render_click()
+      view |> element("#save", "Save as new version") |> render_click()
 
-      assert Library.get_version!(scope, version.id).instrument == 73
+      {to, _flash} = assert_redirect(view)
+      assert to =~ ~r{/flute/v/1$}
+      assert Library.get_version!(scope, version.id).instrument == 0
+
+      flute =
+        Library.get_version_by_number!(scope, version.key.composition.id, {0, :major}, "flute", 1)
+
+      assert [%{instrument: 73}] = flute.score.parts
     end
 
     test "an instrument outside 0..127 is refused", %{conn: conn} do

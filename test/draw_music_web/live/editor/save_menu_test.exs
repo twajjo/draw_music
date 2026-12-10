@@ -6,7 +6,7 @@ defmodule DrawMusicWeb.Editor.SaveMenuTest do
 
   alias DrawMusic.Library
   alias DrawMusic.Library.{Key, Version}
-  alias DrawMusic.Music.Score
+  alias DrawMusic.Music.{Part, Score}
   alias DrawMusicWeb.ComponentHostLive
   alias DrawMusicWeb.Editor.SaveMenu
 
@@ -69,6 +69,27 @@ defmodule DrawMusicWeb.Editor.SaveMenuTest do
       view |> element("#save-as") |> render_click()
 
       assert_receive {:component_sent, {:editor, {:open, :save_as}}}
+    end
+  end
+
+  describe "a stored version whose parts changed" do
+    setup %{conn: conn, scope: scope} do
+      version = version_fixture(scope)
+      score = %{Score.new() | parts: [Part.new(73)]}
+      attrs = version_attrs(%{score: score})
+      %{view: host(conn, %{scope: scope, version: version, version_attrs: attrs})}
+    end
+
+    test "Save reads Save as new version", %{view: view} do
+      assert has_element?(view, "#save", "Save as new version")
+    end
+
+    test "Save stores a new version, in the parts' arrangement", %{view: view} do
+      view |> element("#save") |> render_click()
+
+      assert_receive {:component_sent,
+                      {:editor,
+                       {:saved, %Version{number: 1, instrument: 73}, "Saved as version 1"}}}
     end
   end
 
