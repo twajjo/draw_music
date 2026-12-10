@@ -352,7 +352,7 @@ defmodule DrawMusicWeb.PreferencesForm do
         field={@form[:letter_staves]}
         id={"#{@id}-letter-staves"}
         label="Letter the staff lines and spaces"
-        hint="Tiny letters at the start of each line of music: E G B D F and F A C E on the treble staff, G B D F A and A C E G on the bass, and middle C. Never in downloads"
+        hint="Tiny letters at the start of each line of music, by each staff's clef: E G B D F and F A C E on the treble staff, G B D F A and A C E G on the bass, F A C E G and G B D F on the alto, and middle C on its ledger line. Never in downloads"
       />
     </section>
     """

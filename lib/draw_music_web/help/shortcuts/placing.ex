@@ -62,7 +62,7 @@ defmodule DrawMusicWeb.Help.Shortcuts.Placing do
         mouse: "the letters left of the staves",
         modes: @edit,
         action:
-          "Name each staff's lines (treble E G B D F, bass G B D F A) and spaces (F A C E, A C E G), and middle C, at the start of each line of music. Turn them on in Preferences › Reading aids; they never appear in downloads"
+          "Name every staff's lines (treble E G B D F, bass G B D F A, alto F A C E G) and spaces (F A C E, A C E G, G B D F) by its own clef, and middle C where it sits on a ledger line, at the start of each line of music. Turn them on in Preferences › Reading aids; they never appear in downloads"
       },
       %Shortcut{
         group: "Placing",

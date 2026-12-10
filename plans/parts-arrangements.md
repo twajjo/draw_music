@@ -319,3 +319,13 @@ Each PR keeps a one-part grand score working exactly as today.
       acts within the note's own part, so it is right for the piano, but
       it should be hidden for one-staff parts (9c or PR 10).
   - **9c:** reading aids (staff letters, note names) on every staff.
+    - Note names came first, as a fix (#128): the sample score crash-looped
+      on `Staff.top(:alto)`. `Engraved` now carries its `staff_stack`, and
+      `ReadingAids.note_names/3` places each head via `StaffStack.place/2`.
+    - Staff letters: `ReadingAids.staff_letters/1` letters every staff in
+      the stack by its own clef. Middle C is marked only where the staff
+      writes it on a ledger line (treble, bass); on alto, tenor and treble
+      8vb it is on the staff and already lettered. Help and the preference
+      hint name the alto's letters too.
+    - The note menu's "Put on the treble/bass staff" for one-staff parts
+      is left for PR 10.
