@@ -4,6 +4,7 @@ defmodule DrawMusicWeb.EditorPlayTest do
   import Phoenix.LiveViewTest
   import DrawMusicWeb.EditorHelpers
 
+  alias DrawMusic.Music.Score
   alias DrawMusicWeb.LibraryComponents
 
   setup :register_and_log_in_user
@@ -403,7 +404,7 @@ defmodule DrawMusicWeb.EditorPlayTest do
 
       view |> element("#use-playback-instrument") |> render_click()
 
-      assert assigns(view).extras.instrument == 73
+      assert Score.instrument(session_of(view).score) == 73
       assert has_element?(view, "#dirty-marker")
       assert has_element?(view, "#use-playback-instrument[disabled]")
       assert has_element?(view, "#version-instrument", "For Flute")

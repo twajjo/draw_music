@@ -4,7 +4,7 @@ defmodule DrawMusicWeb.Palette.EditTools do
   durations, the meter's beat (a sign, not a button: B arms it), then tie
   and the chords menu. The second holds how it is
   placed: the modifiers (rest, dot, accidentals), the Insert/Overlay
-  switch, Suggest key (`DrawMusicWeb.Palette.KeyMenu`), then settings,
+  switch, Suggest key (`DrawMusicWeb.Palette.KeyMenu`), then parts, settings,
   select all, undo and redo.
 
   A click arms a piece, and it stays armed until another is picked; the
@@ -295,10 +295,19 @@ defmodule DrawMusicWeb.Palette.EditTools do
   attr :can_undo?, :boolean, required: true
   attr :can_redo?, :boolean, required: true
   attr :target, :any, required: true
-  # Settings, select all, undo and redo.
+  # Parts, settings, select all, undo and redo.
   defp history_tools(assigns) do
     ~H"""
     <div class="flex items-stretch gap-1">
+      <.tool_button
+        id="parts-button"
+        title="Parts: instruments and staves"
+        click="open_parts"
+        target={@target}
+        class="h-auto"
+      >
+        <.icon name="hero-queue-list" class="size-4" />
+      </.tool_button>
       <.tool_button
         id="settings-button"
         title="Key, time signature, tempo and pickup"

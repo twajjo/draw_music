@@ -13,12 +13,14 @@ defmodule DrawMusicWeb.EditorPage do
 
   import DrawMusicWeb.VersionPicker, only: [version_picker: 1]
 
+  alias DrawMusic.Music.Score
   alias DrawMusic.Samples
   alias DrawMusicWeb.DetailsDialog
-  alias DrawMusicWeb.EditorSupport.Settings
+  alias DrawMusicWeb.EditorSupport.{PartsDraft, Settings}
 
   alias DrawMusicWeb.Editor.{
     NoteMenu,
+    PartsDialog,
     SaveAsDialog,
     SettingsDialog,
     TempoDialog,
@@ -109,6 +111,17 @@ defmodule DrawMusicWeb.EditorPage do
     """
   end
 
+  def open_dialog(%{dialog: :parts} = assigns) do
+    ~H"""
+    <.live_component
+      module={PartsDialog}
+      id="parts"
+      parts={@session.score.parts}
+      sounding={PartsDraft.sounding(@session.score)}
+    />
+    """
+  end
+
   def open_dialog(%{dialog: :save_as} = assigns) do
     ~H"""
     <.live_component
@@ -130,7 +143,7 @@ defmodule DrawMusicWeb.EditorPage do
       id="settings"
       ctx={@session.ctx}
       tempo_text={@extras.tempo_text}
-      instrument={@extras.instrument}
+      instrument={Score.instrument(@session.score)}
     />
     """
   end
