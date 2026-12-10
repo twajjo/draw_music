@@ -24,7 +24,8 @@ defmodule DrawMusic.Music.Editing do
   `:duplicate`, `:out_of_range`, `:before_start`, `:not_found`,
   `:not_tieable`, `:last_measure`, `:unrepresentable`, `:pickup_bar`,
   `:locked_full` (music would be pushed past a locked run's wall, see
-  `DrawMusic.Music.Wall`).
+  `DrawMusic.Music.Wall`), and a parts change's (`apply_parts/3`, see
+  `DrawMusic.Music.Editing.Parts`).
 
   This module is the front: each edit is done by the module for its kind,
   and every edit ends through `DrawMusic.Music.Editing.Rebuild`:
@@ -35,6 +36,7 @@ defmodule DrawMusic.Music.Editing do
     * time: `DrawMusic.Music.Editing.Time`;
     * chords: `DrawMusic.Music.Editing.ChordEdits`;
     * bars: `DrawMusic.Music.Editing.Measures`;
+    * the parts: `DrawMusic.Music.Editing.Parts`;
     * copy and paste: `DrawMusic.Music.Clipboard`;
     * ties: `DrawMusic.Music.Ties`;
     * filler rests: `DrawMusic.Music.Fillers`.
@@ -46,6 +48,7 @@ defmodule DrawMusic.Music.Editing do
     Duration,
     Fillers,
     Note,
+    Part,
     Placement,
     Score,
     Staves,
@@ -53,7 +56,7 @@ defmodule DrawMusic.Music.Editing do
     Wall
   }
 
-  alias DrawMusic.Music.Editing.{ChordEdits, Measures, Moves, Pitches, Place, Time, Values}
+  alias DrawMusic.Music.Editing.{ChordEdits, Measures, Moves, Parts, Pitches, Place, Time, Values}
 
   @typedoc "Why an edit was refused (see the module doc)."
   @type reason ::
@@ -69,6 +72,7 @@ defmodule DrawMusic.Music.Editing do
           | :unrepresentable
           | :pickup_bar
           | :locked_full
+          | Parts.error()
 
   @type result :: {:ok, Score.t()} | {:error, reason()}
   @type id :: Ecto.UUID.t()
@@ -81,6 +85,10 @@ defmodule DrawMusic.Music.Editing do
   @doc "Appends a bar (see `DrawMusic.Music.Editing.Measures.append_measure/2`)."
   @spec append_measure(Score.t(), Context.t()) :: result()
   defdelegate append_measure(score, ctx), to: Measures
+
+  @doc "The score with a new list of parts (see `DrawMusic.Music.Editing.Parts`)."
+  @spec apply_parts(Score.t(), Context.t(), [Part.t()]) :: result()
+  defdelegate apply_parts(score, ctx, parts), to: Parts, as: :apply
 
   @doc "A chord's ids (see `DrawMusic.Music.Editing.ChordEdits.chord_ids/3`)."
   @spec chord_ids(Score.t(), Context.t(), id()) :: [id()]
