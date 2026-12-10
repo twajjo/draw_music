@@ -237,7 +237,7 @@ defmodule DrawMusicWeb.EditorSelectTest do
 
     canvas_hook(view, "move", %{"dir" => "up"})
 
-    assert has_element?(view, "#flash-error", "That would go outside the piano's range")
+    assert has_element?(view, "#flash-error", "That would go outside the instrument's range")
     assert {0, 1920, "C8", :quarter, 0} in notes_of(view)
   end
 

@@ -6,7 +6,7 @@ defmodule DrawMusic.Music.Transpose do
   notes keep their relationship to it.
   """
 
-  alias DrawMusic.Music.{Pitch, Score}
+  alias DrawMusic.Music.{Pitch, Ranges, Score}
 
   @steps_per_octave Pitch.steps_per_octave()
   @semitones_per_octave Pitch.semitones_per_octave()
@@ -18,7 +18,8 @@ defmodule DrawMusic.Music.Transpose do
   @doc """
   Transposes `score` from key `{sf, mode}` to key `{sf, mode}`. `direction`
   is `:nearest` (the smaller move, up on a tritone), `:up` or `:down`.
-  Returns `{:error, :out_of_range}` if a note would leave A0–C8.
+  Returns `{:error, :out_of_range}` if a note would leave its part's range
+  (`DrawMusic.Music.Ranges`).
   """
   @spec to_key(Score.t(), key(), key()) :: {:ok, Score.t()} | {:error, :out_of_range}
   @spec to_key(Score.t(), key(), key(), :nearest | :up | :down) ::
@@ -39,7 +40,7 @@ defmodule DrawMusic.Music.Transpose do
         %{m | notes: Enum.map(m.notes, &move(&1, steps, semis, to_sf))}
       end)
 
-    unplayable = for m <- measures, n <- m.notes, not Pitch.playable?(n.step, n.alter), do: n
+    unplayable = for m <- measures, n <- m.notes, not Ranges.fits?(score.parts, n), do: n
 
     case unplayable do
       [] -> {:ok, %{score | measures: measures}}

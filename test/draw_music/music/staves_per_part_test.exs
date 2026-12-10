@@ -1,6 +1,7 @@
 defmodule DrawMusic.Music.StavesPerPartTest do
   @moduledoc """
-  Two parts' staves of one kind (a flute's treble staff above the piano's)
+  Two parts' staves of one kind (a synth lead's treble staff above the
+  piano's)
   are different staves: their notes never make one chord, a tie, a beam
   or a shared gap.
   """
@@ -17,38 +18,40 @@ defmodule DrawMusic.Music.StavesPerPartTest do
   @eighth Duration.ticks(:eighth)
 
   setup do
-    flute = %{Part.grand(73) | layout: :treble}
+    # A one-staff part with the piano's range, so its notes can go as low
+    # as the piano's: what is tested is staff crossing, not range.
+    lead = %{Part.grand(80) | layout: :treble}
     piano = Part.grand(0)
-    %{flute: flute.id, piano: piano.id, parts: [flute, piano]}
+    %{lead: lead.id, piano: piano.id, parts: [lead, piano]}
   end
 
   test "notes starting together on two parts' treble staves are two chords", ctx do
-    [a, b] = entries([note(ctx.flute, 0, :quarter), note(ctx.piano, 0, :quarter)], ctx)
+    [a, b] = entries([note(ctx.lead, 0, :quarter), note(ctx.piano, 0, :quarter)], ctx)
 
     refute Entry.chord_key(a) == Entry.chord_key(b)
   end
 
   test "a note can't be tied to the same pitch on another part's staff", ctx do
-    [a, b] = entries([note(ctx.flute, 0, :quarter), note(ctx.piano, @quarter, :quarter)], ctx)
+    [a, b] = entries([note(ctx.lead, 0, :quarter), note(ctx.piano, @quarter, :quarter)], ctx)
 
     refute Ties.tieable?(a, b)
   end
 
   test "eighths on two parts' staves are beamed apart", ctx do
     notes =
-      for part <- [ctx.flute, ctx.piano], offset <- [0, @eighth], do: note(part, offset, :eighth)
+      for part <- [ctx.lead, ctx.piano], offset <- [0, @eighth], do: note(part, offset, :eighth)
 
     groups = Beaming.groups(%{Measure.new() | notes: notes}, @ctx, 0)
 
-    assert Enum.sort(Enum.map(groups, & &1.part_id)) == Enum.sort([ctx.flute, ctx.piano])
+    assert Enum.sort(Enum.map(groups, & &1.part_id)) == Enum.sort([ctx.lead, ctx.piano])
   end
 
-  test "deleting a flute note closes the gap on the flute's staff only", ctx do
-    flute_notes = [note(ctx.flute, 0, :quarter), note(ctx.flute, @quarter, :quarter)]
+  test "deleting a lead note closes the gap on the lead's staff only", ctx do
+    lead_notes = [note(ctx.lead, 0, :quarter), note(ctx.lead, @quarter, :quarter)]
     piano_note = note(ctx.piano, @quarter, :quarter)
-    score = score([piano_note | flute_notes], ctx)
+    score = score([piano_note | lead_notes], ctx)
 
-    {:ok, edited} = Editing.delete(score, @ctx, [hd(flute_notes).id])
+    {:ok, edited} = Editing.delete(score, @ctx, [hd(lead_notes).id])
 
     starts =
       for e <- Timeline.flatten(edited, @ctx),
@@ -56,16 +59,16 @@ defmodule DrawMusic.Music.StavesPerPartTest do
           into: %{},
           do: {e.event.id, e.start}
 
-    assert starts[List.last(flute_notes).id] == 0
+    assert starts[List.last(lead_notes).id] == 0
     assert starts[piano_note.id] == @quarter
   end
 
-  test "inserting time on the flute's staff moves the flute's music only", ctx do
-    flute_note = note(ctx.flute, 0, :quarter)
+  test "inserting time on the lead's staff moves the lead's music only", ctx do
+    lead_note = note(ctx.lead, 0, :quarter)
     piano_note = note(ctx.piano, 0, :quarter)
-    score = score([flute_note, piano_note], ctx)
+    score = score([lead_note, piano_note], ctx)
 
-    {:ok, moved} = Editing.insert_time(score, @ctx, 0, @quarter, {ctx.flute, :treble})
+    {:ok, moved} = Editing.insert_time(score, @ctx, 0, @quarter, {ctx.lead, :treble})
 
     starts =
       for e <- Timeline.flatten(moved, @ctx),
@@ -73,7 +76,7 @@ defmodule DrawMusic.Music.StavesPerPartTest do
           into: %{},
           do: {e.event.id, e.start}
 
-    assert starts[flute_note.id] == @quarter
+    assert starts[lead_note.id] == @quarter
     assert starts[piano_note.id] == 0
   end
 
@@ -81,21 +84,21 @@ defmodule DrawMusic.Music.StavesPerPartTest do
     score = score([note(ctx.piano, 0, :half)], ctx)
 
     assert Editing.insert_point(score, @ctx, {ctx.piano, :treble}, @quarter) == 2 * @quarter
-    assert Editing.insert_point(score, @ctx, {ctx.flute, :treble}, @quarter) == @quarter
+    assert Editing.insert_point(score, @ctx, {ctx.lead, :treble}, @quarter) == @quarter
   end
 
   test "a range selects on every staff of the score, or on those given", ctx do
-    flute_note = note(ctx.flute, 0, :quarter)
+    lead_note = note(ctx.lead, 0, :quarter)
     piano_note = note(ctx.piano, 0, :quarter)
-    score = score([flute_note, piano_note], ctx)
+    score = score([lead_note, piano_note], ctx)
     ids = &MapSet.new/1
 
     all = Editing.select_range(score, @ctx, 0, @quarter)
-    flute_only = Editing.select_range(score, @ctx, 0, @quarter, [{ctx.flute, :treble}])
+    lead_only = Editing.select_range(score, @ctx, 0, @quarter, [{ctx.lead, :treble}])
 
-    assert MapSet.subset?(ids.([flute_note.id, piano_note.id]), ids.(all))
-    assert flute_note.id in flute_only
-    refute piano_note.id in flute_only
+    assert MapSet.subset?(ids.([lead_note.id, piano_note.id]), ids.(all))
+    assert lead_note.id in lead_only
+    refute piano_note.id in lead_only
   end
 
   test "an empty bar gets filler rests on every part's staves, each in its part", ctx do
@@ -106,16 +109,16 @@ defmodule DrawMusic.Music.StavesPerPartTest do
     assert Enum.map(rests, &Staves.of_event/1) == Staves.of(score)
   end
 
-  test "the flute can have a silent bar while the piano plays", ctx do
+  test "the lead can have a silent bar while the piano plays", ctx do
     session = Session.new(score([note(ctx.piano, 0, :quarter)], ctx), @ctx)
     [measure] = session.score.measures
 
-    assert Fillers.silent_bar?(measure, {ctx.flute, :treble})
+    assert Fillers.silent_bar?(measure, {ctx.lead, :treble})
     refute Fillers.silent_bar?(measure, {ctx.piano, :treble})
   end
 
   test "notes together on two parts' treble staves are drawn as two chords", ctx do
-    score = score([note(ctx.flute, 0, :quarter), note(ctx.piano, 0, :quarter)], ctx)
+    score = score([note(ctx.lead, 0, :quarter), note(ctx.piano, 0, :quarter)], ctx)
 
     stems =
       for system <- Layout.layout(score, @ctx).systems, %{role: :stem} <- system.items, do: 1
@@ -123,15 +126,15 @@ defmodule DrawMusic.Music.StavesPerPartTest do
     assert length(stems) == 2
   end
 
-  test "a flute note dragged low stays on the flute's staff, on ledger lines", ctx do
-    flute_note = note(ctx.flute, 0, :quarter)
+  test "a lead note dragged low stays on the lead's staff, on ledger lines", ctx do
+    lead_note = note(ctx.lead, 0, :quarter)
     {low, _alter} = pitch!("C3")
 
     {:ok, moved, id} =
-      Editing.move_to_staff(score([flute_note], ctx), @ctx, flute_note.id, :treble, low)
+      Editing.move_to_staff(score([lead_note], ctx), @ctx, lead_note.id, :treble, low)
 
     assert %Note{part_id: part_id, staff: :treble, step: ^low} = find(moved, id)
-    assert part_id == ctx.flute
+    assert part_id == ctx.lead
   end
 
   test "a piano note dragged as low crosses to the piano's bass staff", ctx do
@@ -145,22 +148,22 @@ defmodule DrawMusic.Music.StavesPerPartTest do
     assert part_id == ctx.piano
   end
 
-  test "transposing a flute note far down keeps it on the flute's staff", ctx do
-    flute_note = note(ctx.flute, 0, :quarter)
+  test "transposing a lead note far down keeps it on the lead's staff", ctx do
+    lead_note = note(ctx.lead, 0, :quarter)
 
-    {:ok, moved} = Editing.move_steps(score([flute_note], ctx), @ctx, [flute_note.id], -14)
+    {:ok, moved} = Editing.move_steps(score([lead_note], ctx), @ctx, [lead_note.id], -14)
 
-    assert %Note{staff: :treble} = find(moved, flute_note.id)
+    assert %Note{staff: :treble} = find(moved, lead_note.id)
   end
 
-  test "Put on the bass staff leaves a flute note alone and moves a piano note", ctx do
-    flute_note = note(ctx.flute, 0, :quarter)
+  test "Put on the bass staff leaves a lead note alone and moves a piano note", ctx do
+    lead_note = note(ctx.lead, 0, :quarter)
     piano_note = note(ctx.piano, 0, :quarter)
-    score = score([flute_note, piano_note], ctx)
+    score = score([lead_note, piano_note], ctx)
 
-    {:ok, put} = Editing.put_on_staff(score, @ctx, [flute_note.id, piano_note.id], :bass)
+    {:ok, put} = Editing.put_on_staff(score, @ctx, [lead_note.id, piano_note.id], :bass)
 
-    assert %Note{staff: :treble} = find(put, flute_note.id)
+    assert %Note{staff: :treble} = find(put, lead_note.id)
     assert %Note{staff: :bass} = find(put, piano_note.id)
   end
 

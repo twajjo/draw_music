@@ -157,7 +157,7 @@ defmodule DrawMusic.Music.Editing.Time do
   def rebar_to(%Score{} = score, %Context{} = from_ctx, %Context{} = to_ctx) do
     bars = bars_spanning(to_ctx, Timeline.end_tick(score, from_ctx))
     fresh = %{Score.new(bars) | parts: score.parts, tempos: score.tempos}
-    Rebuild.rebuild(fresh, to_ctx, Ties.merge(Timeline.flatten(score, from_ctx)))
+    Rebuild.rebuild(fresh, to_ctx, Ties.merge(Timeline.flatten(score, from_ctx)), score)
   end
 
   @doc "Removes the notes and rests with the given ids."
