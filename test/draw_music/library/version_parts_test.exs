@@ -2,7 +2,8 @@ defmodule DrawMusic.Library.VersionPartsTest do
   @moduledoc """
   A version's score always has its parts: written with them, given one
   grand part on the version's instrument when saved before parts, and kept
-  through edits that rebuild the measures.
+  through edits that rebuild the measures. The version's instrument is its
+  first part's.
   """
   use DrawMusic.DataCase, async: true
 
@@ -23,13 +24,16 @@ defmodule DrawMusic.Library.VersionPartsTest do
     assert [%Part{name: "Flute", instrument: 73, layout: :grand}] = version.score.parts
   end
 
-  test "the one part follows the version's instrument, keeping its id", %{scope: scope} do
+  test "the parts decide the instrument: a new instrument alone changes neither", %{
+    scope: scope
+  } do
     version = scope |> version_fixture() |> Repo.preload(key: :composition)
-    [%Part{id: id}] = version.score.parts
+    parts = version.score.parts
 
     {:ok, saved} = Library.save_version(scope, version, %{instrument: 40})
 
-    assert [%Part{id: ^id, name: "Violin", instrument: 40}] = saved.score.parts
+    assert saved.score.parts == parts
+    assert saved.instrument == 0
   end
 
   test "a score saved before parts is given its part when read", %{scope: scope} do

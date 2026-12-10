@@ -7,7 +7,7 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
   """
 
   alias DrawMusic.Library.{Key, Version}
-  alias DrawMusic.Music.{Context, Editing, Session, TempoMarking}
+  alias DrawMusic.Music.{Context, Editing, Part, Score, Session, TempoMarking}
   alias DrawMusicWeb.Editor.VersionExtras
 
   @fields [
@@ -134,6 +134,10 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
   @doc """
   What a save stores: the score, the settings it is read against, and what
   is saved beside it (the tempo marking and instrument).
+
+  Until the parts dialog replaces the settings' instrument (PR 10f), a
+  score of one grand part follows a new instrument chosen here or in the
+  transport, as before parts: a parts change, saved as a new version.
   """
   @spec version_attrs(Session.t(), VersionExtras.t()) :: map()
   def version_attrs(%Session{score: score, ctx: ctx}, %VersionExtras{
@@ -141,7 +145,7 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
         instrument: instrument
       }) do
     %{
-      score: score,
+      score: follow_instrument(score, instrument),
       time_num: ctx.time_num,
       time_den: ctx.time_den,
       time_symbol: ctx.time_symbol,
@@ -154,6 +158,16 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
 
   # What decides where the bar lines fall.
   defp bars(%Context{} = ctx), do: {ctx.time_num, ctx.time_den, ctx.pickup_ticks}
+
+  defp follow_instrument(
+         %Score{parts: [%Part{layout: :grand, instrument: old} = part]} = score,
+         new
+       )
+       when new != old do
+    %{score | parts: [%{Part.grand(new) | id: part.id}]}
+  end
+
+  defp follow_instrument(score, _instrument), do: score
 
   # A pickup as long as a bar (or longer) comes down to the most the time
   # allows, e.g. after choosing a shorter time.

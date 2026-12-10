@@ -15,12 +15,12 @@ defmodule DrawMusic.Library do
   always has its parts (`Version.with_parts/1`).
   """
 
-  import Ecto.Changeset, only: [get_field: 2]
+  import Ecto.Changeset, only: [add_error: 3, get_field: 2]
   import Ecto.Query, warn: false
 
   alias DrawMusic.Accounts.Scope
   alias DrawMusic.Library.{Arrangement, Arrangements, Composition, Import, Key, Version}
-  alias DrawMusic.Music.Part
+  alias DrawMusic.Music.{Part, Score}
   alias DrawMusic.Repo
 
   @doc """
@@ -52,7 +52,7 @@ defmodule DrawMusic.Library do
              |> Composition.changeset(composition_attrs, scope)
              |> Repo.insert(),
            {:ok, key} <- get_or_create_key(composition, key_attrs) do
-        insert_version(key, instrument_parts(version_attrs), version_attrs)
+        insert_version(key, version_parts(version_attrs), version_attrs)
       end
     end)
   end
@@ -228,7 +228,7 @@ defmodule DrawMusic.Library do
 
   def import_score(%Scope{} = scope, name, import, :new_version) do
     with {:ok, composition} <- fetch_by_name(scope, name) do
-      parts = instrument_parts(import.version)
+      parts = version_parts(import.version)
       save_in_arrangement(scope, composition, import.key, parts, import.version)
     end
   end
@@ -244,6 +244,18 @@ defmodule DrawMusic.Library do
     |> order_by(asc: :name)
     |> preload(^[keys: [versions: {version_summaries(), :arrangement}]])
     |> Repo.all()
+  end
+
+  @doc """
+  Whether `score`'s parts are scored for something else than the stored
+  `version`: other instruments or layouts, in order (`Part.signature/1`;
+  names aside). Never on the draft, which isn't stored yet.
+  """
+  @spec parts_changed?(Version.t(), Score.t()) :: boolean()
+  def parts_changed?(%Version{id: nil}, _score), do: false
+
+  def parts_changed?(%Version{score: stored, instrument: instrument}, %Score{} = score) do
+    signature(stored, instrument) != signature(score, instrument)
   end
 
   @doc """
@@ -296,7 +308,7 @@ defmodule DrawMusic.Library do
 
     Repo.transact(fn ->
       lock_composition!(composition.id)
-      insert_version(key, instrument_parts(attrs), attrs)
+      insert_version(key, version_parts(attrs), attrs)
     end)
   end
 
@@ -312,15 +324,9 @@ defmodule DrawMusic.Library do
       ) do
     true = owner?(scope, version.key.composition)
 
-    changeset = Version.changeset(version, attrs)
-
-    # A new instrument puts the version in that instrument's arrangement,
-    # under its next number.
-    parts = [Part.grand(get_field(changeset, :instrument))]
-
-    with {:ok, arrangement} <- Arrangements.find_or_create(version.key_id, parts),
-         {:ok, saved} <- changeset |> Arrangements.move_to(version, arrangement) |> Repo.update() do
-      {:ok, %{saved | arrangement: arrangement}}
+    with {:ok, saved} <-
+           version |> Version.changeset(attrs) |> keep_parts(version) |> Repo.update() do
+      {:ok, Repo.preload(saved, :arrangement)}
     end
   end
 
@@ -397,10 +403,13 @@ defmodule DrawMusic.Library do
     end
   end
 
-  # Until a version's parts can be edited, it has one grand-staff part on
-  # its instrument.
-  defp instrument_parts(version_attrs) do
-    [Part.grand(get_field(Version.changeset(%Version{}, version_attrs), :instrument))]
+  # A version's parts are fixed once saved: other instruments or layouts
+  # are a new version.
+  defp keep_parts(changeset, %Version{} = version) do
+    case get_field(changeset, :score) do
+      %Score{} = score -> refuse_if_changed(changeset, parts_changed?(version, score))
+      _invalid -> changeset
+    end
   end
 
   defp key_count(composition_id) do
@@ -427,19 +436,40 @@ defmodule DrawMusic.Library do
 
   defp owner?(%Scope{user: user}, %Composition{user_id: user_id}), do: user.id == user_id
 
+  defp refuse_if_changed(changeset, false = _parts_changed?), do: changeset
+
+  defp refuse_if_changed(changeset, true = _parts_changed?) do
+    add_error(changeset, :score, "The parts changed: save as a new version")
+  end
+
   defp replace_key_versions(%Composition{} = composition, import) do
     locked = lock_composition!(composition.id)
 
     with {:ok, key} <- get_or_create_key(locked, import.key) do
       Repo.delete_all(where(Version, key_id: ^key.id))
-      insert_version(key, instrument_parts(import.version), import.version)
+      insert_version(key, version_parts(import.version), import.version)
     end
+  end
+
+  # What `score`'s parts are scored for (a score saved before parts has
+  # one grand part on `instrument`).
+  defp signature(%Score{} = score, instrument) do
+    Part.signature(Score.with_parts(score, instrument).parts)
   end
 
   defp version_count(arrangement_id) do
     Version
     |> where(arrangement_id: ^arrangement_id)
     |> Repo.aggregate(:count)
+  end
+
+  # The parts a version made from `version_attrs` is scored for: its
+  # score's (`Version.changeset/2` gives a score without parts its one).
+  defp version_parts(version_attrs) do
+    case get_field(Version.changeset(%Version{}, version_attrs), :score) do
+      %Score{parts: [_first | _others] = parts} -> parts
+      _invalid -> [Part.grand(0)]
+    end
   end
 
   defp version_summaries do

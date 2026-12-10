@@ -2,14 +2,13 @@ defmodule DrawMusic.Library.Arrangements do
   @moduledoc """
   How `DrawMusic.Library` files versions under arrangements: finding or
   making a key's arrangement for some parts, numbering versions within an
-  arrangement, moving a version to another one, and reading a short
-  address (one without an arrangement's slug).
+  arrangement, and reading a short address (one without an arrangement's
+  slug).
 
   Not scoped: `DrawMusic.Library` checks ownership and holds the
   composition lock before calling in here.
   """
 
-  import Ecto.Changeset, only: [put_change: 3]
   import Ecto.Query, only: [select: 3, where: 3]
 
   alias DrawMusic.Library.{Arrangement, Version}
@@ -32,19 +31,6 @@ defmodule DrawMusic.Library.Arrangements do
         |> Arrangement.changeset(%{parts: Enum.map(parts, &Map.from_struct/1)})
         |> Repo.insert()
     end
-  end
-
-  @doc """
-  The changeset moving `version` to `arrangement`, under its next number,
-  or left as it is when the version is already there.
-  """
-  @spec move_to(Ecto.Changeset.t(), Version.t(), Arrangement.t()) :: Ecto.Changeset.t()
-  def move_to(changeset, %Version{arrangement_id: id}, %Arrangement{id: id}), do: changeset
-
-  def move_to(changeset, %Version{}, %Arrangement{} = arrangement) do
-    changeset
-    |> put_change(:arrangement_id, arrangement.id)
-    |> put_change(:number, next_number(arrangement.id))
   end
 
   @doc "The number the arrangement's next version gets."
