@@ -4,24 +4,40 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
   import DrawMusic.MusicHelpers
 
   alias DrawMusic.Accounts.User
-  alias DrawMusic.Engraving.{Engraved, Layout, System}
+  alias DrawMusic.Engraving.{Engraved, Layout, Staff, StaffPlace, StaffStack, System}
   alias DrawMusic.Music.{Context, Part, Score}
   alias DrawMusicWeb.EditorSupport.{ReadingAid, ReadingAids}
 
-  test "each staff's lines and spaces are lettered, top to bottom" do
-    assert letters(:line, &treble?/1) == ~w(F D B G E)
-    assert letters(:space, &treble?/1) == ~w(E C A F)
-    assert letters(:line, &bass?/1) == ~w(A F D B G)
-    assert letters(:space, &bass?/1) == ~w(G E C A)
+  @grand StaffStack.new([{"piano", :treble}, {"piano", :bass}])
+  @flute_viola StaffStack.new([{"flute", :treble}, {"viola", :alto}])
+  @tenor_8vb StaffStack.new([{"cello", :tenor}, {"guitar", :treble_8vb}])
+
+  test "each staff's lines and spaces are lettered by its clef, top to bottom" do
+    assert letters(@grand, 0, :line) == ~w(F D B G E)
+    assert letters(@grand, 0, :space) == ~w(E C A F)
+    assert letters(@grand, 1, :line) == ~w(A F D B G)
+    assert letters(@grand, 1, :space) == ~w(G E C A)
+
+    assert letters(@flute_viola, 0, :line) == ~w(F D B G E)
+    assert letters(@flute_viola, 1, :line) == ~w(G E C A F)
+    assert letters(@flute_viola, 1, :space) == ~w(F D B G)
+
+    assert letters(@tenor_8vb, 0, :line) == ~w(E C A F D)
+    assert letters(@tenor_8vb, 1, :line) == ~w(F D B G E)
   end
 
   test "middle C is marked below the treble and above the bass" do
-    assert [below_treble, above_bass] =
-             for(%ReadingAid{kind: :middle_c} = c <- ReadingAids.staff_letters(), do: c)
-             |> Enum.sort_by(& &1.y)
+    assert [below_treble, above_bass] = middle_cs(@grand)
 
     assert below_treble.y > 4 and above_bass.y < 12
     assert below_treble.text == "C" and above_bass.text == "C"
+  end
+
+  # Alto, tenor and treble 8vb write middle C on the staff, already lettered.
+  test "middle C is marked only where it needs a ledger line" do
+    assert [below_flute] = middle_cs(@flute_viola)
+    assert below_flute.y == 5
+    assert [] = middle_cs(@tenor_8vb)
   end
 
   # In G major: F♯ (the key's), F♮ (written), F♯ again (written), then a C.
@@ -71,17 +87,30 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
       width: 10.0,
       height: 30.0,
       systems: [system.(0), system.(1)],
-      staff_stack: []
+      staff_stack: @flute_viola
     }
 
     assert ReadingAids.add(engraved, %User{letter_staves: false}) == engraved
 
     for %System{items: items} <- ReadingAids.add(engraved, %User{letter_staves: true}).systems do
-      assert length(items) == length(ReadingAids.staff_letters())
+      assert items == ReadingAids.staff_letters(@flute_viola)
     end
   end
 
-  defp bass?(y), do: y >= 12
+  # The letters of one kind on the stack's staff at `index`, top to bottom.
+  defp letters(stack, index, kind) do
+    %StaffPlace{top: top} = Enum.at(stack, index)
+
+    for %ReadingAid{kind: ^kind, y: y, text: text} <-
+          Enum.sort_by(ReadingAids.staff_letters(stack), & &1.y),
+        y >= top and y <= top + Staff.height(),
+        do: text
+  end
+
+  defp middle_cs(stack) do
+    for(%ReadingAid{kind: :middle_c} = c <- ReadingAids.staff_letters(stack), do: c)
+    |> Enum.sort_by(& &1.y)
+  end
 
   # The names of the notes on the score's one line of music.
   defp names_in(score, ctx) do
@@ -89,15 +118,4 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
     [system] = engraved.systems
     ReadingAids.note_names(system.items, engraved.staff_stack, :when_selected)
   end
-
-  # The letters of one kind, top to bottom, for the staff whose part of the
-  # system (by y) `in_staff?` picks.
-  defp letters(kind, in_staff?) do
-    for %ReadingAid{kind: ^kind, y: y, text: text} <-
-          Enum.sort_by(ReadingAids.staff_letters(), & &1.y),
-        in_staff?.(y),
-        do: text
-  end
-
-  defp treble?(y), do: y <= 4
 end

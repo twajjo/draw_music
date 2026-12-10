@@ -7,10 +7,13 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
   The editor alone calls this, on its own copy of the engraving. Exports
   draw the engraving as it is, so sheet music never carries the aids.
 
-  - `letter_staves`: at the start of each line of music, the letters of each
-    staff's lines (treble E G B D F, bass G B D F A) and spaces (treble F A C
-    E, bass A C E G) in two small columns left of the staves, and middle C on
-    its ledger line below the treble and above the bass.
+  - `letter_staves`: at the start of each line of music, the letters of every
+    staff's lines (treble E G B D F, bass G B D F A, alto F A C E G) and
+    spaces (treble F A C E, bass A C E G, alto G B D F), by its own clef, in
+    two small columns left of the staves; and middle C wherever a staff
+    writes it on a ledger line (below the treble, above the bass). Where a
+    staff writes middle C on the staff (alto, tenor, treble 8vb), its
+    letter is already in the columns.
   - `show_note_names`: each selected note's name beside its head: its letter and
     accidental (G♯, B♭), with ♮ only where the score writes a natural. Every
     note is named, but drawn only while it is selected (`ReadingAid` `shown:
@@ -63,14 +66,17 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
     end
   end
 
-  @doc "The staff letters for one line of music, in its system's coordinates."
-  @spec staff_letters() :: [ReadingAid.t()]
-  def staff_letters do
-    Enum.flat_map([:treble, :bass], &letters_of/1) ++ middle_c()
+  @doc """
+  The staff letters for one line of music whose staves are `stack`, in its
+  system's coordinates.
+  """
+  @spec staff_letters(StaffStack.t()) :: [ReadingAid.t()]
+  def staff_letters(stack) do
+    Enum.flat_map(stack, &letters_of/1) ++ Enum.flat_map(stack, &middle_c/1)
   end
 
   defp aids(%System{items: items}, stack, user) do
-    letters(user.letter_staves) ++
+    letters(user.letter_staves, stack) ++
       names(user.show_note_names, user.note_names_in_edit_only, items, stack)
   end
 
@@ -80,25 +86,29 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
 
   defp letter(step), do: Enum.at(@letters, Integer.mod(step, 7))
 
-  defp letters(true = _letter_staves?), do: staff_letters()
-  defp letters(false), do: []
+  defp letters(true = _letter_staves?, stack), do: staff_letters(stack)
+  defp letters(false, _stack), do: []
 
   # A staff's five lines and four spaces: from its top line down, a line on
   # every other step.
-  defp letters_of(staff) do
-    top = Staff.top_step(staff)
+  defp letters_of(place) do
+    top = Staff.top_step(place)
 
     for step <- top..(top - 2 * Staff.height())//-1 do
       {kind, x} = column(rem(top - step, 2))
-      %ReadingAid{x: x, y: Staff.y(staff, step), text: letter(step), kind: kind}
+      %ReadingAid{x: x, y: Staff.y(place, step), text: letter(step), kind: kind}
     end
   end
 
-  # Middle C as each staff writes it: a ledger line below the treble, one
-  # above the bass.
-  defp middle_c do
-    for staff <- [:treble, :bass] do
-      %ReadingAid{x: @middle_c_x, y: Staff.y(staff, @middle_c), text: "C", kind: :middle_c}
+  # Middle C where the staff writes it on a ledger line (below the treble,
+  # above the bass); none where it falls on the staff.
+  defp middle_c(place) do
+    case Staff.ledger_steps(place, @middle_c) do
+      [] ->
+        []
+
+      _ledgers ->
+        [%ReadingAid{x: @middle_c_x, y: Staff.y(place, @middle_c), text: "C", kind: :middle_c}]
     end
   end
 
