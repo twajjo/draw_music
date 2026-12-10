@@ -8,7 +8,7 @@ defmodule DrawMusicWeb.Editor.Messages do
     measure_full: "That bar is full",
     overlap: "Something is already there",
     duplicate: "That note is already there",
-    out_of_range: "That would go outside the piano's range",
+    out_of_range: "That would go outside the instrument's range",
     not_tieable: "Only touching notes of the same pitch can be tied",
     last_measure: "A score needs at least one bar",
     unrepresentable: "That length can't be written as one note",

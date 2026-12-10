@@ -54,7 +54,7 @@ defmodule DrawMusicWeb.EditorPlaceTest do
     arm(view, "half")
     place(view, 0, 0, "C#8", alter: true)
 
-    assert has_element?(view, "#flash-error", "outside the piano's range")
+    assert has_element?(view, "#flash-error", "outside the instrument's range")
     assert has_element?(view, "#palette-half[aria-pressed=true]")
     assert notes_of(view) == []
   end

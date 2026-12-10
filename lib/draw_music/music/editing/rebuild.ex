@@ -7,7 +7,7 @@ defmodule DrawMusic.Music.Editing.Rebuild do
   moduledoc.
   """
 
-  alias DrawMusic.Music.{Context, Editing, Entry, Fillers, Pitch, Score, Spans, Ties, Timeline}
+  alias DrawMusic.Music.{Context, Editing, Entry, Fillers, Ranges, Score, Spans, Ties, Timeline}
 
   @typedoc "Changes one entry, or refuses with a reason."
   @type mapper :: (Entry.t() -> {:ok, Entry.t()} | {:error, Editing.reason()})
@@ -70,9 +70,20 @@ defmodule DrawMusic.Music.Editing.Rebuild do
   """
   @spec rebuild(Score.t(), Context.t(), [Entry.t()]) :: Editing.result()
   def rebuild(%Score{} = score, %Context{} = ctx, entries) do
+    rebuild(score, ctx, entries, score)
+  end
+
+  @doc """
+  `rebuild/3` into `score`, for edits that start from a fresh score (a
+  time signature change): `before` is the score as it was, whose notes
+  are left alone if already outside their part's range.
+  """
+  @spec rebuild(Score.t(), Context.t(), [Entry.t()], Score.t()) :: Editing.result()
+  def rebuild(%Score{} = score, %Context{} = ctx, entries, %Score{} = before) do
     entries = Enum.reject(entries, &Fillers.filler?/1)
 
-    with :ok <- check_layout(entries),
+    with :ok <- check_range(before, entries),
+         :ok <- check_layout(entries),
          {:ok, rebarred} <- Timeline.rebar(score, ctx, entries) do
       {:ok, rebarred |> Ties.prune(ctx) |> Fillers.refill(ctx, Fillers.ids(score))}
     end
@@ -83,23 +94,29 @@ defmodule DrawMusic.Music.Editing.Rebuild do
   end
 
   defp check_layout(entries) do
-    with :ok <- check_range(entries) do
-      entries
-      |> Enum.group_by(&{&1.event.staff, &1.event.voice})
-      |> Enum.reduce_while(:ok, fn {_staff_voice, voice_entries}, :ok ->
-        voice_entries
-        |> Enum.sort_by(& &1.start)
-        |> check_voice()
-        |> continue_if_ok()
-      end)
-    end
+    entries
+    |> Enum.group_by(&{&1.event.staff, &1.event.voice})
+    |> Enum.reduce_while(:ok, fn {_staff_voice, voice_entries}, :ok ->
+      voice_entries
+      |> Enum.sort_by(& &1.start)
+      |> check_voice()
+      |> continue_if_ok()
+    end)
   end
 
-  defp check_range(entries) do
-    case Enum.reject(entries, &in_range?/1) do
-      [] -> :ok
-      _out_of_range -> {:error, :out_of_range}
-    end
+  # Every note the edit adds or changes is within its part's range. A note
+  # the edit leaves as it was may be outside it (saved before parts had
+  # ranges) and stays.
+  defp check_range(%Score{parts: parts} = score, entries) do
+    unchanged = MapSet.new(for m <- score.measures, n <- m.notes, do: pitch_key(n))
+
+    refused =
+      for %{kind: :note, event: note} <- entries,
+          not MapSet.member?(unchanged, pitch_key(note)),
+          not Ranges.fits?(parts, note),
+          do: note
+
+    ensure(refused == [], :out_of_range)
   end
 
   # Entries of one voice, sorted by start; compare each with the ones that
@@ -144,6 +161,6 @@ defmodule DrawMusic.Music.Editing.Rebuild do
   defp continue_if_ok(:ok), do: {:cont, :ok}
   defp continue_if_ok(error), do: {:halt, error}
 
-  defp in_range?(%{kind: :note, event: note}), do: Pitch.playable?(note.step, note.alter)
-  defp in_range?(_entry), do: true
+  # What a note keeps when an edit leaves it as it was.
+  defp pitch_key(note), do: {note.id, note.part_id, note.step, note.alter}
 end
