@@ -19,7 +19,7 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
   """
 
   alias DrawMusic.Accounts.User
-  alias DrawMusic.Engraving.{Engraved, Glyph, Staff, System}
+  alias DrawMusic.Engraving.{Engraved, Glyph, Staff, StaffStack, System}
   alias DrawMusicWeb.EditorSupport.ReadingAid
 
   @letters ~w(C D E F G A B)
@@ -37,18 +37,20 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
 
   @doc "The engraving with the user's reading aids added to its systems."
   @spec add(Engraved.t(), User.t()) :: Engraved.t()
-  def add(%Engraved{systems: systems} = engraved, %User{} = user) do
-    %{engraved | systems: Enum.map(systems, &with_aids(&1, user))}
+  def add(%Engraved{systems: systems, staff_stack: stack} = engraved, %User{} = user) do
+    %{engraved | systems: Enum.map(systems, &with_aids(&1, stack, user))}
   end
 
   @doc """
   The names of the notes among a system's `items`, beside their heads, in the
-  system's coordinates, each drawn when `shown` says.
+  system's coordinates, each drawn when `shown` says. `stack` says where each
+  head's staff sits in the system.
   """
-  @spec note_names([struct()], :always | :when_selected) :: [ReadingAid.t()]
-  def note_names(items, shown) do
-    for %Glyph{role: :notehead, staff: {_part_id, staff}} = head <- items do
-      step = Staff.top_step(staff) - round((head.y - Staff.top(staff)) * 2)
+  @spec note_names([struct()], StaffStack.t(), :always | :when_selected) :: [ReadingAid.t()]
+  def note_names(items, stack, shown) do
+    for %Glyph{role: :notehead, staff: staff} = head <- items do
+      place = StaffStack.place(stack, staff)
+      step = Staff.top_step(place) - round((head.y - Staff.top(place)) * 2)
 
       %ReadingAid{
         x: head.x + @name_x,
@@ -67,9 +69,9 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
     Enum.flat_map([:treble, :bass], &letters_of/1) ++ middle_c()
   end
 
-  defp aids(%System{items: items}, user) do
+  defp aids(%System{items: items}, stack, user) do
     letters(user.letter_staves) ++
-      names(user.show_note_names, user.note_names_in_edit_only, items)
+      names(user.show_note_names, user.note_names_in_edit_only, items, stack)
   end
 
   # Steps an even distance from the top line are lines; the others, spaces.
@@ -105,11 +107,14 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAids do
   defp name(step, %Glyph{alter: alter}) when alter in [nil, 0], do: letter(step)
   defp name(step, %Glyph{alter: alter}), do: letter(step) <> Map.fetch!(@signs, alter)
 
-  defp names(true = _show?, true = _edit_only?, items), do: note_names(items, :when_selected)
-  defp names(true, false, items), do: note_names(items, :always)
-  defp names(false, _edit_only?, _items), do: []
+  defp names(true = _show?, true = _edit_only?, items, stack) do
+    note_names(items, stack, :when_selected)
+  end
 
-  defp with_aids(%System{items: items} = system, user) do
-    %{system | items: items ++ aids(system, user)}
+  defp names(true, false, items, stack), do: note_names(items, stack, :always)
+  defp names(false, _edit_only?, _items, _stack), do: []
+
+  defp with_aids(%System{items: items} = system, stack, user) do
+    %{system | items: items ++ aids(system, stack, user)}
   end
 end

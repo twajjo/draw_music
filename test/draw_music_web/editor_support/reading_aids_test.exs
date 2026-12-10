@@ -5,7 +5,7 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
 
   alias DrawMusic.Accounts.User
   alias DrawMusic.Engraving.{Engraved, Layout, System}
-  alias DrawMusic.Music.{Context, Score}
+  alias DrawMusic.Music.{Context, Part, Score}
   alias DrawMusicWeb.EditorSupport.{ReadingAid, ReadingAids}
 
   test "each staff's lines and spaces are lettered, top to bottom" do
@@ -37,12 +37,29 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
         score
       end)
 
-    [system] = Layout.layout(score, ctx, width: 60).systems
-    names = system.items |> ReadingAids.note_names(:when_selected) |> Enum.sort_by(& &1.x)
+    names = score |> names_in(ctx) |> Enum.sort_by(& &1.x)
 
     assert Enum.map(names, & &1.text) == ~w(F♯ F♮ F♯ C)
     assert Enum.all?(names, &(&1.kind == :note and &1.shown == :when_selected))
     assert names |> Enum.map(& &1.note_id) |> Enum.uniq() |> length() == 4
+  end
+
+  # The viola's alto staff sits below the flute's: its middle line is middle C.
+  test "notes are named on every part's staff" do
+    ctx = %Context{}
+    flute = %{Part.grand(73) | name: "Flute", layout: :treble}
+    viola = %{Part.grand(41) | name: "Viola", layout: :alto}
+    score = %{Score.new(1) | parts: [flute, viola]}
+
+    {score, _id} =
+      note!(score, ctx, 0, "F5", %{part_id: flute.id, staff: :treble, offset: 0, value: :half})
+
+    {score, _id} =
+      note!(score, ctx, 0, "C4", %{part_id: viola.id, staff: :alto, offset: 0, value: :half})
+
+    names = score |> names_in(ctx) |> Enum.sort_by(& &1.y)
+
+    assert Enum.map(names, & &1.text) == ~w(F C)
   end
 
   test "added to every line of music only when the user wants them" do
@@ -50,7 +67,12 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
       %System{index: index, width: 10.0, measures: [], items: []}
     end
 
-    engraved = %Engraved{width: 10.0, height: 30.0, systems: [system.(0), system.(1)]}
+    engraved = %Engraved{
+      width: 10.0,
+      height: 30.0,
+      systems: [system.(0), system.(1)],
+      staff_stack: []
+    }
 
     assert ReadingAids.add(engraved, %User{letter_staves: false}) == engraved
 
@@ -60,6 +82,13 @@ defmodule DrawMusicWeb.EditorSupport.ReadingAidsTest do
   end
 
   defp bass?(y), do: y >= 12
+
+  # The names of the notes on the score's one line of music.
+  defp names_in(score, ctx) do
+    engraved = Layout.layout(score, ctx, width: 60)
+    [system] = engraved.systems
+    ReadingAids.note_names(system.items, engraved.staff_stack, :when_selected)
+  end
 
   # The letters of one kind, top to bottom, for the staff whose part of the
   # system (by y) `in_staff?` picks.
