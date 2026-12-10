@@ -106,7 +106,8 @@ defmodule DrawMusic.Engraving.Layout do
     %Engraved{
       width: Enum.max_by(systems, & &1.width).width,
       height: height,
-      systems: systems
+      systems: systems,
+      staff_stack: staff_stack
     }
   end
 
