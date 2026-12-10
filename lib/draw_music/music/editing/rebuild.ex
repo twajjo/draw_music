@@ -7,7 +7,18 @@ defmodule DrawMusic.Music.Editing.Rebuild do
   moduledoc.
   """
 
-  alias DrawMusic.Music.{Context, Editing, Entry, Fillers, Ranges, Score, Spans, Ties, Timeline}
+  alias DrawMusic.Music.{
+    Context,
+    Editing,
+    Entry,
+    Fillers,
+    Ranges,
+    Score,
+    Spans,
+    Staves,
+    Ties,
+    Timeline
+  }
 
   @typedoc "Changes one entry, or refuses with a reason."
   @type mapper :: (Entry.t() -> {:ok, Entry.t()} | {:error, Editing.reason()})
@@ -95,7 +106,7 @@ defmodule DrawMusic.Music.Editing.Rebuild do
 
   defp check_layout(entries) do
     entries
-    |> Enum.group_by(&{&1.event.staff, &1.event.voice})
+    |> Enum.group_by(&{Staves.of_event(&1.event), &1.event.voice})
     |> Enum.reduce_while(:ok, fn {_staff_voice, voice_entries}, :ok ->
       voice_entries
       |> Enum.sort_by(& &1.start)

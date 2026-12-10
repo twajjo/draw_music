@@ -7,7 +7,7 @@ defmodule DrawMusic.Music.StavesPerPartTest do
   """
   use ExUnit.Case, async: true
 
-  import DrawMusic.MusicHelpers, only: [pitch!: 1]
+  import DrawMusic.MusicHelpers, only: [pitch!: 1, placement: 2]
 
   alias DrawMusic.Engraving.Layout
   alias DrawMusic.Music.{Beaming, Context, Duration, Editing, Entry, Fillers, Gaps, Measure}
@@ -78,6 +78,31 @@ defmodule DrawMusic.Music.StavesPerPartTest do
 
     assert starts[lead_note.id] == @quarter
     assert starts[piano_note.id] == 0
+  end
+
+  test "a piano note can go under a longer lead note, in the same voice", ctx do
+    score = score([note(ctx.lead, 0, :half)], ctx)
+    at = %{part_id: ctx.piano, staff: :treble, offset: 0, value: :quarter, voice: 1}
+
+    assert {:ok, _score, _id} = Editing.place_note(score, @ctx, 0, placement("C4", at))
+  end
+
+  test "stepping a lead note later leaves the piano's treble music in place", ctx do
+    lead_note = note(ctx.lead, 0, :quarter)
+    piano_notes = [note(ctx.piano, 0, :quarter), note(ctx.piano, @quarter, :quarter)]
+    score = score([lead_note | piano_notes], ctx)
+
+    score = Editing.fill_rests(score, @ctx)
+    {:ok, moved, _ids} = Editing.step(score, @ctx, [lead_note.id], :later)
+
+    starts =
+      for e <- Timeline.flatten(moved, @ctx),
+          e.kind == :note,
+          into: %{},
+          do: {e.event.id, e.start}
+
+    assert starts[lead_note.id] == @quarter
+    assert Enum.map(piano_notes, &starts[&1.id]) == [0, @quarter]
   end
 
   test "the insert point is found among the given part's staff only", ctx do
