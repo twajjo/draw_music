@@ -40,6 +40,7 @@ defmodule DrawMusicWeb.Editor.Palette do
     * `{:mode, mode}`: the Edit/Play buttons and P.
     * `{:history, :undo | :redo}`: the buttons and their keys.
     * `{:open, :settings}`: the settings button.
+    * `{:open, :parts}`: the parts button.
     * `{:rekey, {sf, mode}}`: a key chosen from Suggest key, one it offered.
   """
 
@@ -74,7 +75,7 @@ defmodule DrawMusicWeb.Editor.Palette do
   # Edit mode's events; in Play mode (its buttons gone, its keys off) a
   # stray one is ignored.
   @edit_events ~w(arm arm_beat arm_value arm_chord arm_tie disarm single_notes toggle_rest toggle_dot
-                  set_accidental toggle_insert select_all undo redo open_settings rekey)
+                  set_accidental toggle_insert select_all undo redo open_parts open_settings rekey)
 
   @impl true
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
@@ -134,6 +135,11 @@ defmodule DrawMusicWeb.Editor.Palette do
 
   def handle_event("disarm", _params, socket) do
     Intent.notify({:palette, %{armed: nil}})
+    {:noreply, socket}
+  end
+
+  def handle_event("open_parts", _params, socket) do
+    Intent.notify({:open, :parts})
     {:noreply, socket}
   end
 

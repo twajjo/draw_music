@@ -15,6 +15,8 @@ defmodule DrawMusic.Music.Score do
 
   alias DrawMusic.Music.{Measure, Part, TempoChange}
 
+  @piano 0
+
   @primary_key false
   embedded_schema do
     embeds_many :parts, Part, on_replace: :delete
@@ -32,6 +34,14 @@ defmodule DrawMusic.Music.Score do
     |> cast_embed(:measures)
     |> cast_embed(:tempos)
   end
+
+  @doc """
+  The instrument the score is played on: its first part's (a score
+  without parts yet is the piano's). Each part plays its own from PR 12.
+  """
+  @spec instrument(t()) :: 0..127
+  def instrument(%__MODULE__{parts: [%Part{instrument: instrument} | _others]}), do: instrument
+  def instrument(%__MODULE__{parts: []}), do: @piano
 
   @doc "A score of `count` empty measures (no parts: see `with_parts/2`)."
   @spec new() :: t()

@@ -21,11 +21,32 @@ defmodule DrawMusicWeb.Editor.Messages do
     same_tempo: "A rit. or accel. has to reach a different tempo",
     opening_beat: "The opening tempo is set in Score settings",
     locked_edge: "Locked measures keep their music in, and other music out",
+    no_parts: "A score keeps at least one part",
+    too_many_parts: "A score has at most 16 parts",
     locked_full:
       "Not enough room: that would push music past locked measures (right-click a lock to drop what doesn't fit)"
   }
 
-  @doc "What to tell the user when an edit is refused for `reason`."
-  @spec refused(atom()) :: String.t()
+  @doc """
+  What to tell the user when an edit is refused for `reason`: an atom, or
+  a parts change's reason (`DrawMusic.Music.Editing.Parts.error/0`).
+  """
+  @spec refused(atom() | tuple()) :: String.t()
+  def refused({:out_of_range, count, bars}) do
+    "#{count} #{plural(count, "note would", "notes would")} be outside " <>
+      "#{plural(count, "its part's range", "their parts' ranges")}, #{in_bars(bars)}"
+  end
+
+  def refused({:no_free_voice, bars}) do
+    "No free voice for the other staff's notes #{in_bars(bars)}: " <>
+      "make room there first, or keep both staves"
+  end
+
   def refused(reason), do: Map.get(@messages, reason, "That can't be done here")
+
+  defp in_bars({bar, bar}), do: "in bar #{bar}"
+  defp in_bars({first, last}), do: "in bars #{first}–#{last}"
+
+  defp plural(1, one, _many), do: one
+  defp plural(_count, _one, many), do: many
 end

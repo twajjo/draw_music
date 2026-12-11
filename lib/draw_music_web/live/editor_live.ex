@@ -27,7 +27,7 @@ defmodule DrawMusicWeb.EditorLive do
   import DrawMusicWeb.PreferencesComponents, only: [preferences_panel: 1]
 
   alias DrawMusic.Accounts
-  alias DrawMusic.Music.{Context, Session}
+  alias DrawMusic.Music.{Context, Score, Session}
 
   alias DrawMusicWeb.{DetailsDialog, LayoutToggle, PaperToggle}
   alias DrawMusicWeb.EditorSupport.{Arming, KeyEntry, KeysPlayed, Settings, VersionLookup}
@@ -203,7 +203,11 @@ defmodule DrawMusicWeb.EditorLive do
       paper={@view.paper}
       wide
     >
-      <.editor_header composition={@composition} version={@version} instrument={@extras.instrument} />
+      <.editor_header
+        composition={@composition}
+        version={@version}
+        instrument={Score.instrument(@session.score)}
+      />
       <.live_component
         :if={@restored_draft?}
         module={RestoredNotice}
@@ -234,7 +238,7 @@ defmodule DrawMusicWeb.EditorLive do
             selection={@session.selection}
             engraved={@drawing.engraved}
             editor_mode={@editor_mode}
-            instrument={@extras.instrument}
+            instrument={Score.instrument(@session.score)}
             lines?={@view.layout == :page}
           />
         </:play_controls>

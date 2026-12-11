@@ -8,7 +8,9 @@ defmodule DrawMusicWeb.EditorLive.Versions do
       waits for the transpose dialog;
     * `{:transpose, key, direction}` and `{:rekey, key}`: the score in
       another key (on a saved version, stored as a new version in it);
-    * `{:instrument, program}`: the playback instrument made the version's;
+    * `{:instrument, program}`: the playback instrument made the version's
+      (a score of one grand part is re-instrumented, until PR 10f);
+    * `{:parts, parts}`: the parts dialog's Apply;
     * `{:saved, version, message}`: stored; a new version or composition
       opens.
 
@@ -22,13 +24,13 @@ defmodule DrawMusicWeb.EditorLive.Versions do
 
   alias DrawMusic.Library
   alias DrawMusic.Library.{Key, Version}
-  alias DrawMusic.Music.{Context, Part, Rekey, Score, Session, Transpose}
-  alias DrawMusicWeb.Editor.{Messages, VersionExtras}
+  alias DrawMusic.Music.{Context, Editing, Part, Rekey, Session, Transpose}
+  alias DrawMusicWeb.Editor.Messages
   alias DrawMusicWeb.EditorLive.{Edit, KeepDraft}
   alias DrawMusicWeb.EditorSupport.{Saving, Settings}
   alias Phoenix.LiveView.Socket
 
-  @own_instruments "Each part has its own instrument: the score's instruments are kept"
+  @own_instruments "Each part has its own instrument: set them in Parts"
 
   @doc "Attaches the hook."
   @spec attach(Socket.t()) :: Socket.t()
@@ -38,19 +40,49 @@ defmodule DrawMusicWeb.EditorLive.Versions do
     case Settings.apply(socket.assigns.session, fields) do
       {:ok, session} ->
         %{extras: old} = socket.assigns
-        {instrument, socket} = instrument_for(socket, session, fields.instrument)
-        extras = %VersionExtras{tempo_text: fields.tempo_text, instrument: instrument}
 
         socket
         |> assign(
-          session: touched(session, extras, old),
-          dialog: transpose_prompt(key, session.ctx)
+          session: touched(session, fields.tempo_text, old.tempo_text),
+          dialog: transpose_prompt(key, session.ctx),
+          extras: %{old | tempo_text: fields.tempo_text}
         )
-        |> assign(:extras, extras)
         |> Edit.assign_layout()
+        |> choose_instrument(fields.instrument)
 
       {:error, reason} ->
         put_flash(socket, :error, Messages.refused(reason))
+    end
+  end
+
+  # The score with `parts` (`Editing.apply_parts/3`), undoably; the version
+  # plays on the first part's instrument (`Score.instrument/1`). A refusal
+  # is flashed.
+  defp change_parts(socket, parts) do
+    case Edit.apply_edit(socket, &Editing.apply_parts(&1, &2, parts)) do
+      {:ok, socket, _extra} ->
+        {:ok, socket}
+
+      {:error, socket} ->
+        {:error, socket}
+    end
+  end
+
+  # Until the parts dialog is the one place instruments are set (PR 10f),
+  # one chosen in Score settings or the transport re-instruments a score
+  # of one grand part, as a parts change; a score of other parts keeps
+  # its instruments, and says where they are set.
+  defp choose_instrument(socket, program) do
+    case socket.assigns.session.score.parts do
+      [%Part{instrument: ^program} | _others] ->
+        socket
+
+      [%Part{layout: :grand} = part] ->
+        {_outcome, socket} = change_parts(socket, [%{Part.grand(program) | id: part.id}])
+        socket
+
+      _other_parts ->
+        put_flash(socket, :info, @own_instruments)
     end
   end
 
@@ -129,14 +161,21 @@ defmodule DrawMusicWeb.EditorLive.Versions do
 
   # The playback instrument, made the version's: unsaved work until saved.
   defp info({:editor, {:instrument, program}}, socket) do
-    %{session: session, extras: extras} = socket.assigns
-    {instrument, socket} = instrument_for(socket, session, program)
+    {:halt, choose_instrument(socket, program)}
+  end
 
-    {:halt,
-     assign(socket,
-       session: touched(session, instrument, extras.instrument),
-       extras: %{extras | instrument: instrument}
-     )}
+  # Play mode doesn't change the parts.
+  defp info({:editor, {:parts, _parts}}, %{assigns: %{editor_mode: :play}} = socket) do
+    {:halt, socket}
+  end
+
+  # The parts dialog's Apply: it closes once the parts are the score's;
+  # refused, it stays open with the reason flashed.
+  defp info({:editor, {:parts, parts}}, socket) do
+    case change_parts(socket, parts) do
+      {:ok, socket} -> {:halt, assign(socket, :dialog, nil)}
+      {:error, socket} -> {:halt, socket}
+    end
   end
 
   # The version being edited was stored: carry on with it.
@@ -160,22 +199,6 @@ defmodule DrawMusicWeb.EditorLive.Versions do
   end
 
   defp info(_message, socket), do: {:cont, socket}
-
-  # Until the parts dialog sets each part's instrument (PR 10f), only a
-  # score of one grand part takes the instrument chosen in Score settings
-  # or the transport (`Settings.version_attrs/2`); any other keeps its own,
-  # and says so.
-  defp instrument_for(socket, %Session{score: %Score{parts: [%Part{layout: :grand}]}}, chosen) do
-    {chosen, socket}
-  end
-
-  defp instrument_for(%{assigns: %{extras: %{instrument: same}}} = socket, _session, same) do
-    {same, socket}
-  end
-
-  defp instrument_for(%{assigns: %{extras: extras}} = socket, _session, _chosen) do
-    {extras.instrument, put_flash(socket, :info, @own_instruments)}
-  end
 
   # The page is left before it renders again, so its draft goes now.
   defp saved_and_open(socket, saved, message) do
