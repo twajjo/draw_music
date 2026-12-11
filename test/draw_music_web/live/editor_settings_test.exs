@@ -20,8 +20,7 @@ defmodule DrawMusicWeb.EditorSettingsTest do
     "tempo_bpm" => "100",
     "tempo_marking" => "Moderato",
     "tempo_text" => "Moderato",
-    "pickup_beats" => "0",
-    "instrument" => "0"
+    "pickup_beats" => "0"
   }
 
   test "a new time signature re-flows the notes into the new bars, undoably", %{conn: conn} do
@@ -75,7 +74,7 @@ defmodule DrawMusicWeb.EditorSettingsTest do
     {:ok, view, _html} =
       live(conn, LibraryComponents.version_path(composition_id, version.key, 1))
 
-    apply_settings(view, %{"key" => "g-major", "instrument" => "73"})
+    apply_settings(view, %{"key" => "g-major"})
     view |> element("#transpose-up") |> render_click()
 
     slug = Arrangement.slug_for(parts)
@@ -84,23 +83,6 @@ defmodule DrawMusicWeb.EditorSettingsTest do
 
     saved = Library.get_version_by_number!(scope, composition_id, {1, :major}, slug, 1)
     assert Part.signature(saved.score.parts) == Part.signature(parts)
-  end
-
-  test "a score of several parts keeps its instruments when one is chosen in settings", %{
-    conn: conn,
-    scope: scope
-  } do
-    parts = [Part.new(73), Part.grand(0)]
-    version = version_fixture(scope, version: %{score: %{Score.new() | parts: parts}})
-
-    {:ok, view, _html} =
-      live(conn, LibraryComponents.version_path(version.key.composition.id, version.key, 1))
-
-    apply_settings(view, %{"instrument" => "40"})
-
-    assert has_element?(view, "#version-instrument", "For Flute")
-    assert render(view) =~ "Each part has its own instrument"
-    refute has_element?(view, "#dirty-marker")
   end
 
   test "a pickup as long as a bar is refused", %{conn: conn} do
@@ -124,57 +106,13 @@ defmodule DrawMusicWeb.EditorSettingsTest do
     assert has_element?(view, "#flash-error", "Remove the pickup in the score settings first")
   end
 
-  describe "instrument" do
-    test "the settings form offers instruments grouped by family", %{conn: conn} do
-      view = draft(conn)
-      view |> element("#settings-button") |> render_click()
+  # Each part has its own instrument, set in the parts dialog.
+  test "the settings have no instrument", %{conn: conn} do
+    view = draft(conn)
+    view |> element("#settings-button") |> render_click()
 
-      assert has_element?(view, "#settings-instrument optgroup[label='Pipe']")
-      assert has_element?(view, "#settings-instrument option[value='73']")
-    end
-
-    test "a new instrument is a new arrangement: Save saves it as a new version",
-         %{conn: conn, scope: scope} do
-      version = version_fixture(scope)
-
-      {:ok, view, _html} =
-        live(conn, LibraryComponents.version_path(version.key.composition.id, version.key, 1))
-
-      assert has_element?(view, "#version-instrument", "For Acoustic Grand Piano")
-      apply_settings(view, %{"instrument" => "73"})
-      assert has_element?(view, "#dirty-marker")
-      assert has_element?(view, "#version-instrument", "For Flute")
-      view |> element("#save", "Save as new version") |> render_click()
-
-      {to, _flash} = assert_redirect(view)
-      assert to =~ ~r{/flute/v/1$}
-      assert Library.get_version!(scope, version.id).instrument == 0
-
-      flute =
-        Library.get_version_by_number!(scope, version.key.composition.id, {0, :major}, "flute", 1)
-
-      assert [%{instrument: 73}] = flute.score.parts
-    end
-
-    test "an instrument outside 0..127 is refused", %{conn: conn} do
-      view = draft(conn)
-      view |> element("#settings-button") |> render_click()
-
-      # Not one of the select's options, so submitted past the form's checks.
-      view
-      |> element("#settings-form")
-      |> render_submit(%{"settings" => Map.put(@settings, "instrument", "128")})
-
-      assert has_element?(view, "#settings-form", "must be less than or equal to 127")
-      assert :sys.get_state(view.pid).socket.assigns.extras.instrument == 0
-    end
-
-    test "playback follows the version's new instrument", %{conn: conn} do
-      view = draft(conn)
-      apply_settings(view, %{"instrument" => "73"})
-
-      assert has_element?(view, ~s(#transport[data-instrument*='"program":73']))
-    end
+    assert has_element?(view, "#settings-form")
+    refute has_element?(view, "#settings-instrument")
   end
 
   test "a tempo change is saved with the version", %{conn: conn, scope: scope} do

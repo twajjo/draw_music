@@ -13,8 +13,7 @@ defmodule DrawMusicWeb.EditorPage do
 
   import DrawMusicWeb.VersionPicker, only: [version_picker: 1]
 
-  alias DrawMusic.Music.Score
-  alias DrawMusic.Samples
+  alias DrawMusic.Library.Arrangement
   alias DrawMusicWeb.DetailsDialog
   alias DrawMusicWeb.EditorSupport.{PartsDraft, Settings}
 
@@ -30,13 +29,12 @@ defmodule DrawMusicWeb.EditorPage do
   attr :composition, :map, required: true
   attr :version, :map, required: true, doc: "the version open; a draft's `id` is nil"
 
-  attr :instrument, :integer,
-    required: true,
-    doc: "the version's instrument (a GM program), as set in Score settings"
+  attr :parts, :list, required: true, doc: "the score's parts, as set in the parts dialog"
 
   @doc """
   The title row: the composition's name, the details button and what the
-  version is for (its instrument: shown only, changed in Score settings),
+  version is for (its parts, named as their arrangement: shown only,
+  changed in the parts dialog),
   then the subtitle and credits; at the right the version picker, or
   "Unsaved" for a draft, and the downloads.
   """
@@ -48,8 +46,8 @@ defmodule DrawMusicWeb.EditorPage do
         <div class="flex flex-wrap items-center gap-2">
           <h1 id="composition-name" class="text-2xl font-semibold">{@composition.name}</h1>
           <.details_button id="edit-details" />
-          <span id="version-instrument" class="ml-4 text-sm opacity-70">
-            For {Samples.instrument!(@instrument).name}
+          <span id="version-arrangement" class="ml-4 text-sm opacity-70">
+            For {Arrangement.parts_name(@parts)}
           </span>
         </div>
         <p :if={@composition.subtitle} class="opacity-80">{@composition.subtitle}</p>
@@ -143,7 +141,6 @@ defmodule DrawMusicWeb.EditorPage do
       id="settings"
       ctx={@session.ctx}
       tempo_text={@extras.tempo_text}
-      instrument={Score.instrument(@session.score)}
     />
     """
   end

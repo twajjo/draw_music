@@ -2,8 +2,8 @@ defmodule DrawMusicWeb.EditorSupport.Draft do
   @moduledoc """
   The editor's unsaved work, as kept across a reload in `DrawMusic.Drafts`
   (see `DrawMusicWeb.EditorLive.KeepDraft`): the session (score, settings,
-  selection, undo and redo), the version's extras (tempo marking,
-  instrument), and the composition (its name and details, which a new
+  selection, undo and redo), the version's extras (the tempo
+  marking's words), and the composition (its name and details, which a new
   piece keeps until its first save).
   """
 

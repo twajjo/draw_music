@@ -2,8 +2,8 @@ defmodule DrawMusicWeb.Palette.PlayControls do
   @moduledoc """
   The palette's two rows in Play mode: the transport (rewind, skip back
   and forward by a line of music or a measure, stop, play/pause, skip to
-  the end, loop), then the playback instrument with a button to save it
-  with the version, and the measures to play.
+  the end, loop), then the instrument to listen with, and the measures to
+  play.
   """
 
   use Phoenix.Component
@@ -19,7 +19,6 @@ defmodule DrawMusicWeb.Palette.PlayControls do
   attr :lines?, :boolean, default: true, doc: "whether the score has lines of music to skip by"
   attr :instrument_name, :string, default: "the instrument", doc: "named while it loads"
   attr :playback_instrument, :integer, default: 0, doc: "GM program playback uses"
-  attr :version_instrument, :integer, default: 0, doc: "GM program saved with the version"
   attr :instrument_options, :list, default: [], doc: "grouped select options (LibraryComponents)"
   attr :range, PlayRange, default: nil, doc: "the bounds being played (none: no measure lists)"
   attr :target, :any, default: nil, doc: "the component the controls' events go to"
@@ -38,9 +37,7 @@ defmodule DrawMusicWeb.Palette.PlayControls do
            up with the strip's and the score's. --%>
       <div class="col-start-1 row-start-2 flex min-w-0 flex-nowrap items-center justify-between gap-3">
         <.instrument_picker
-          instrument_name={@instrument_name}
           playback_instrument={@playback_instrument}
-          version_instrument={@version_instrument}
           instrument_options={@instrument_options}
           target={@target}
         />
@@ -79,12 +76,10 @@ defmodule DrawMusicWeb.Palette.PlayControls do
     """
   end
 
-  attr :instrument_name, :string, required: true
   attr :playback_instrument, :integer, required: true
-  attr :version_instrument, :integer, required: true
   attr :instrument_options, :list, required: true
   attr :target, :any, required: true
-  # The picker and its button stay together on one line, the same height.
+  # The instrument to listen with; the parts keep their own.
   defp instrument_picker(assigns) do
     ~H"""
     <%!-- The picker gives way first when the row is short of room, so the
@@ -106,22 +101,6 @@ defmodule DrawMusicWeb.Palette.PlayControls do
           class="select select-sm w-full"
         />
       </form>
-      <.tool_button
-        id="use-playback-instrument"
-        title="Save this instrument with the version"
-        click="use_playback_instrument"
-        target={@target}
-        data-confirm={"Use #{@instrument_name} for this version? It's saved with the version when you save."}
-        disabled={@playback_instrument == @version_instrument}
-        off="btn-outline"
-        square={false}
-        class="h-8 min-h-8 shrink-0 px-3 py-0 text-xs leading-tight whitespace-nowrap"
-      >
-        <span class="flex flex-col items-start">
-          <span>Set as version</span>
-          <span>Instrument</span>
-        </span>
-      </.tool_button>
     </div>
     """
   end

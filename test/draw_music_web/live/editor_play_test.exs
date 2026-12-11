@@ -4,7 +4,6 @@ defmodule DrawMusicWeb.EditorPlayTest do
   import Phoenix.LiveViewTest
   import DrawMusicWeb.EditorHelpers
 
-  alias DrawMusic.Music.Score
   alias DrawMusicWeb.LibraryComponents
 
   setup :register_and_log_in_user
@@ -196,8 +195,8 @@ defmodule DrawMusicWeb.EditorPlayTest do
     assert has_element?(view, "#playback-instrument option.text-warning", "(not installed)")
 
     view |> element("#palette-mode-edit") |> render_click()
-    view |> element("#settings-button") |> render_click()
-    assert has_element?(view, "#settings-instrument option.text-warning", "(not installed)")
+    view |> element("#parts-button") |> render_click()
+    assert has_element?(view, "#parts-dialog option.text-warning", "(not installed)")
   end
 
   test "Rewind while playing pushes rewind; Loop toggles and pushes loop", %{view: view} do
@@ -246,7 +245,7 @@ defmodule DrawMusicWeb.EditorPlayTest do
     refute has_element?(view, "#palette-play")
     assert has_element?(view, ~s(#transport[data-instrument*='"program":0']))
 
-    for event <- ~w(play rewind toggle_loop use_playback_instrument) do
+    for event <- ~w(play rewind toggle_loop) do
       transport(view, event)
     end
 
@@ -378,16 +377,16 @@ defmodule DrawMusicWeb.EditorPlayTest do
 
     test "starts as the version's and changes only playback", %{view: view} do
       assert has_element?(view, "#playback-instrument option[value='0'][selected]")
-      assert has_element?(view, "#use-playback-instrument[disabled]")
 
       hear_as(view, 73)
 
       assert has_element?(view, ~s(#transport[data-instrument*='"program":73']))
       assert assigns(view).extras.instrument == 0
       refute has_element?(view, "#dirty-marker")
-      refute has_element?(view, "#use-playback-instrument[disabled]")
+      # Hearing it is all: the parts' instruments are set in Parts.
+      refute has_element?(view, "#use-playback-instrument")
       # The header still names what the version is for.
-      assert has_element?(view, "#version-instrument", "For Acoustic Grand Piano")
+      assert has_element?(view, "#version-arrangement", "For Acoustic Grand Piano")
     end
 
     test "survives switching to Edit and back", %{view: view} do
@@ -396,18 +395,6 @@ defmodule DrawMusicWeb.EditorPlayTest do
       view |> element("#palette-mode-play") |> render_click()
 
       assert has_element?(view, "#playback-instrument option[value='73'][selected]")
-    end
-
-    test "the set-instrument button asks first, then sets the version's instrument", %{view: view} do
-      hear_as(view, 73)
-      assert has_element?(view, "#use-playback-instrument[data-confirm*='Flute']")
-
-      view |> element("#use-playback-instrument") |> render_click()
-
-      assert Score.instrument(session_of(view).score) == 73
-      assert has_element?(view, "#dirty-marker")
-      assert has_element?(view, "#use-playback-instrument[disabled]")
-      assert has_element?(view, "#version-instrument", "For Flute")
     end
 
     test "an out-of-range program is ignored", %{view: view} do

@@ -17,7 +17,7 @@ defmodule DrawMusicWeb.Editor.SaveMenu do
       key loaded. Its `id` is `nil` on the draft (required).
     * `:version_attrs`: what a save stores (the score, its settings,
       tempo and instrument), as built by
-      `DrawMusicWeb.EditorSupport.Settings.version_attrs/3` (required).
+      `DrawMusicWeb.EditorSupport.Settings.version_attrs/2` (required).
     * `:dirty?`: whether there are unsaved changes (default `false`).
 
   ## Intents
