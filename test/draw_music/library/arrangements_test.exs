@@ -106,6 +106,12 @@ defmodule DrawMusic.Library.ArrangementsTest do
     assert named.(["Flute", "Oboe", "Piano"]) == "Flute, Oboe and Piano"
   end
 
+  test "a list of parts is named as their arrangement would be" do
+    parts = [%Part{name: "Flute"}, %Part{name: "Viola"}, %Part{name: "Piano"}]
+    assert Arrangement.parts_name(parts) == "Flute, Viola and Piano"
+    assert Arrangement.parts_name([]) == ""
+  end
+
   test "an arrangement needs at least one part" do
     refute Arrangement.changeset(%Arrangement{}, %{parts: []}).valid?
   end

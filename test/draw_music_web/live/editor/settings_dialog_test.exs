@@ -17,13 +17,12 @@ defmodule DrawMusicWeb.Editor.SettingsDialogTest do
     "tempo_bpm" => "100",
     "tempo_marking" => "Moderato",
     "tempo_text" => "Moderato",
-    "pickup_beats" => "0",
-    "instrument" => "0"
+    "pickup_beats" => "0"
   }
 
   setup %{conn: conn} do
     ctx = %Context{sf: 0, mode: :major, time_num: 4, time_den: 4, tempo_bpm: 100}
-    %{view: host(conn, %{ctx: ctx, tempo_text: "Andante", instrument: 0})}
+    %{view: host(conn, %{ctx: ctx, tempo_text: "Andante"})}
   end
 
   test "starts from the score's settings", %{view: view} do
@@ -206,7 +205,7 @@ defmodule DrawMusicWeb.Editor.SettingsDialogTest do
 
   test "needs its inputs", %{conn: conn} do
     assert_raise ArgumentError, ~r/SettingsDialog needs/, fn ->
-      host(conn, %{instrument: 0})
+      host(conn, %{tempo_text: "Andante"})
     end
   end
 

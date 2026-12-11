@@ -170,21 +170,15 @@ defmodule DrawMusicWeb.Editor.TransportTest do
     refute_push_event(view, "play", _payload)
   end
 
-  test "the playback instrument follows a new version instrument", %{conn: conn, attrs: attrs} do
+  test "the playback instrument follows a new instrument for the first part", %{
+    conn: conn,
+    attrs: attrs
+  } do
     view = host(conn, attrs)
     assert has_element?(view, ~s(#transport[data-instrument*='"program":0']))
 
     give(view, %{instrument: 73})
     assert has_element?(view, ~s(#transport[data-instrument*='"program":73']))
-  end
-
-  test "Set as version Instrument reports the playback instrument", %{conn: conn, attrs: attrs} do
-    view = host(conn, attrs)
-    view |> element("#playback-instrument-form") |> render_change(%{"instrument" => "73"})
-    assert has_element?(view, ~s(#transport[data-instrument*='"program":73']))
-
-    click(view, "#use-playback-instrument")
-    assert_receive {:component_sent, {:editor, {:instrument, 73}}}
   end
 
   test "a fallback reports a notice naming the instrument", %{conn: conn, attrs: attrs} do

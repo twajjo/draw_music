@@ -68,8 +68,16 @@ defmodule DrawMusic.Library.Arrangement do
   "Flute", "Flute and Piano", "Flute, Oboe and Piano".
   """
   @spec name(t()) :: String.t()
-  def name(%__MODULE__{parts: parts}) do
+  def name(%__MODULE__{parts: parts}), do: parts_name(parts)
+
+  @doc """
+  The name of an arrangement of `parts` (see `name/1`), for parts not yet
+  saved in one, such as the editor's score.
+  """
+  @spec parts_name([Part.t()]) :: String.t()
+  def parts_name(parts) do
     case Enum.map(parts, & &1.name) do
+      [] -> ""
       [only] -> only
       names -> Enum.join(Enum.drop(names, -1), ", ") <> " and " <> List.last(names)
     end

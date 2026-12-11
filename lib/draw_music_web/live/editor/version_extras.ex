@@ -1,9 +1,10 @@
 defmodule DrawMusicWeb.Editor.VersionExtras do
   @moduledoc """
   What a version saves beside its score, outside the score's
-  `DrawMusic.Music.Context`: the opening tempo marking's words and the
-  playback instrument (a General MIDI program). Changing either is unsaved
-  work, like an edit.
+  `DrawMusic.Music.Context`: the opening tempo marking's words, whose
+  change is unsaved work like an edit. `instrument` is the one the version
+  was saved with; the editor goes by the parts' instruments, and the field
+  goes in PR 12.
   """
 
   alias DrawMusic.Library.Version

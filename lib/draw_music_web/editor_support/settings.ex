@@ -1,13 +1,13 @@
 defmodule DrawMusicWeb.EditorSupport.Settings do
   @moduledoc """
-  The score settings form's data (key, time signature, tempo, pickup,
-  playback instrument), shared by the editor's settings panel and the new
-  composition form, and what a save stores. Settings are checked with the
+  The score settings form's data (key, time signature, tempo, pickup), and
+  what a save stores. The parts, and so the instruments, are set in the
+  parts dialog (`DrawMusicWeb.Editor.PartsDialog`). Settings are checked with the
   `Version` changeset.
   """
 
   alias DrawMusic.Library.{Key, Version}
-  alias DrawMusic.Music.{Context, Editing, Session, TempoMarking}
+  alias DrawMusic.Music.{Context, Editing, Score, Session, TempoMarking}
   alias DrawMusicWeb.Editor.VersionExtras
 
   @fields [
@@ -16,8 +16,7 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
     :time_symbol,
     :tempo_bpm,
     :tempo_text,
-    :pickup_ticks,
-    :instrument
+    :pickup_ticks
   ]
 
   @doc """
@@ -71,7 +70,7 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
   def form_attrs(params) do
     params
     |> follow_tempo_marking()
-    |> Map.take(~w(time_num time_den time_symbol tempo_bpm tempo_text instrument))
+    |> Map.take(~w(time_num time_den time_symbol tempo_bpm tempo_text))
     |> Map.put("pickup_ticks", pickup_ticks(params))
   end
 
@@ -84,9 +83,9 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
     end)
   end
 
-  @doc "The settings form's params for a context, tempo marking and GM instrument."
-  @spec params(Context.t(), String.t() | nil, 0..127) :: %{String.t() => String.t()}
-  def params(%Context{} = ctx, tempo_text, instrument) do
+  @doc "The settings form's params for a context and tempo marking."
+  @spec params(Context.t(), String.t() | nil) :: %{String.t() => String.t()}
+  def params(%Context{} = ctx, tempo_text) do
     %{
       "key" => Key.slug(ctx.sf, ctx.mode),
       "time_num" => to_string(ctx.time_num),
@@ -95,8 +94,7 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
       "tempo_bpm" => to_string(ctx.tempo_bpm),
       "tempo_marking" => tempo_marking_key(tempo_text),
       "tempo_text" => tempo_text || "",
-      "pickup_beats" => to_string(div(ctx.pickup_ticks, Context.beat_ticks(ctx))),
-      "instrument" => to_string(instrument)
+      "pickup_beats" => to_string(div(ctx.pickup_ticks, Context.beat_ticks(ctx)))
     }
   end
 
@@ -114,7 +112,7 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
 
   @doc """
   Checks submitted settings: `{:ok, key, fields}` with the `{sf, mode}` key
-  and the fields they set (the Context's, plus `:tempo_text` and `:instrument`),
+  and the fields they set (the Context's, plus `:tempo_text`),
   `{:error, errors}` (keyed by form field) or `:error` for an unknown key.
   """
   @spec validate(map()) ::
@@ -133,13 +131,11 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
 
   @doc """
   What a save stores: the score, the settings it is read against, and what
-  is saved beside it (the tempo marking and instrument).
+  is saved beside it (the tempo marking; the instrument playback starts
+  on, the first part's).
   """
   @spec version_attrs(Session.t(), VersionExtras.t()) :: map()
-  def version_attrs(%Session{score: score, ctx: ctx}, %VersionExtras{
-        tempo_text: tempo_text,
-        instrument: instrument
-      }) do
+  def version_attrs(%Session{score: score, ctx: ctx}, %VersionExtras{tempo_text: tempo_text}) do
     %{
       score: score,
       time_num: ctx.time_num,
@@ -148,7 +144,7 @@ defmodule DrawMusicWeb.EditorSupport.Settings do
       tempo_bpm: ctx.tempo_bpm,
       tempo_text: tempo_text,
       pickup_ticks: ctx.pickup_ticks,
-      instrument: instrument
+      instrument: Score.instrument(score)
     }
   end
 

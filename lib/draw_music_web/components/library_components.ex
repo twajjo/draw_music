@@ -170,7 +170,8 @@ defmodule DrawMusicWeb.LibraryComponents do
   @doc """
   A score's settings inputs, a row per group of related settings, each
   labelled above its control: key, time signature and pickup; tempo
-  marking and starting tempo; instrument. See `DrawMusicWeb.EditorSupport.Settings`.
+  marking and starting tempo. See `DrawMusicWeb.EditorSupport.Settings`;
+  the instruments are the parts' (`DrawMusicWeb.Editor.PartsDialog`).
   """
   attr :form, Phoenix.HTML.Form, required: true
   @spec score_settings_fields(map()) :: Phoenix.LiveView.Rendered.t()
@@ -180,8 +181,7 @@ defmodule DrawMusicWeb.LibraryComponents do
         key_options: key_options(),
         time_denominators: Context.time_denominators(),
         max_time_num: Context.max_time_num(),
-        tempo_range: Context.tempo_range(),
-        instrument_options: instrument_options()
+        tempo_range: Context.tempo_range()
       )
 
     ~H"""
@@ -203,17 +203,6 @@ defmodule DrawMusicWeb.LibraryComponents do
       </div>
     </.settings_row>
     <.tempo_marking form={@form} tempo_range={@tempo_range} />
-    <.settings_row>
-      <div class="w-72">
-        <.input
-          id="settings-instrument"
-          field={@form[:instrument]}
-          type="select"
-          label="Instrument"
-          options={@instrument_options}
-        />
-      </div>
-    </.settings_row>
     """
   end
 

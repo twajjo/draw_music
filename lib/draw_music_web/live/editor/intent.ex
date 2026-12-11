@@ -39,9 +39,6 @@ defmodule DrawMusicWeb.Editor.Intent do
     * `{:history, :undo | :redo}`: step back or forward through the edits.
     * `{:parts, parts}`: apply the parts dialog's parts to the score
       (`DrawMusic.Music.Editing.apply_parts/3`), undoably.
-    * `{:instrument, program}`: make this GM program the version's
-      instrument (unsaved until the version is saved; see
-      `DrawMusicWeb.Editor.Transport`).
     * `{:keys, keys}`: keys played on a MIDI keyboard
       (`DrawMusicWeb.EditorSupport.KeysPlayed`), entered at the cursor as
       one edit; the cursor moves on after them. Not in Play mode.
@@ -72,7 +69,6 @@ defmodule DrawMusicWeb.Editor.Intent do
           | {:palette, palette_changes()}
           | {:mode, :edit | :play}
           | {:history, :undo | :redo}
-          | {:instrument, 0..127}
           | {:parts, [DrawMusic.Music.Part.t()]}
 
   @typedoc "Changed palette state: any of `armed`, `row_kind` and `insert?`."

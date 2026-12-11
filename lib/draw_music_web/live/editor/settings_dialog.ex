@@ -1,6 +1,7 @@
 defmodule DrawMusicWeb.Editor.SettingsDialog do
   @moduledoc """
-  The score's settings: key, time signature, tempo, pickup and instrument.
+  The score's settings: key, time signature, tempo and pickup. The
+  instruments are the parts' (`DrawMusicWeb.Editor.PartsDialog`).
 
   A standalone LiveComponent: it owns its form and checks it (see
   `DrawMusicWeb.EditorSupport.Settings.validate/1`). The editor applies settings
@@ -9,13 +10,12 @@ defmodule DrawMusicWeb.Editor.SettingsDialog do
   ## Inputs
     * `:id`: the component's id (required by LiveView).
     * `:ctx`: the score's `DrawMusic.Music.Context` (required).
-    * `:tempo_text`: the tempo marking (required).
-    * `:instrument`: the version's GM program, 0..127 (required).
+    * `:tempo_text`: the tempo marking.
 
   ## Intents
     * `{:settings, {sf, mode}, fields}`: settings that passed. `{sf, mode}`
       is the chosen key, and `fields` holds the Context fields they set
-      plus `:tempo_text` and `:instrument`.
+      plus `:tempo_text`.
     * `:close`: Cancel, Esc or a click outside; nothing changed.
   """
 
@@ -95,20 +95,19 @@ defmodule DrawMusicWeb.Editor.SettingsDialog do
   # editor leave what is being typed alone.
   @impl true
   @spec update(map(), Phoenix.LiveView.Socket.t()) :: {:ok, Phoenix.LiveView.Socket.t()}
-  def update(%{ctx: %Context{} = ctx, instrument: instrument} = assigns, socket)
-      when instrument in 0..127 do
+  def update(%{ctx: %Context{} = ctx} = assigns, socket) do
     tempo_text = Map.get(assigns, :tempo_text)
 
     {:ok,
      socket
      |> assign(:id, assigns.id)
      |> assign_new(:form, fn ->
-       to_form(Settings.params(ctx, tempo_text, instrument), as: :settings)
+       to_form(Settings.params(ctx, tempo_text), as: :settings)
      end)}
   end
 
   def update(_assigns, _socket) do
-    raise ArgumentError, "SettingsDialog needs a :ctx and an :instrument"
+    raise ArgumentError, "SettingsDialog needs a :ctx"
   end
 
   attr :target, :any, required: true

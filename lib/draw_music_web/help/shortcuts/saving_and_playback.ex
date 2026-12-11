@@ -141,13 +141,8 @@ defmodule DrawMusicWeb.Help.Shortcuts.SavingAndPlayback do
         group: "Playback",
         mouse: "Hear as",
         modes: @play,
-        action: "Pick the instrument to listen with; the version keeps its own"
-      },
-      %Shortcut{
-        group: "Playback",
-        mouse: "Set as version Instrument",
-        modes: @play,
-        action: "Make the version's instrument the one you're hearing (after you confirm)"
+        action:
+          "Pick the instrument to listen with; the parts keep their own (set them with the Parts button)"
       },
       %Shortcut{
         group: "Playback",

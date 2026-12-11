@@ -91,17 +91,22 @@ defmodule DrawMusicWeb.EditorPartsTest do
     assert [%Part{instrument: 6}] = session_of(view).score.parts
   end
 
-  test "after Undo, the settings and header show the instrument the part has again", ctx do
+  test "the header names the parts, in score order", ctx do
+    view = open(ctx, [ctx.flute, ctx.viola, %{ctx.piano | name: "Piano"}])
+    assert has_element?(view, "#version-arrangement", "For Flute, Viola and Piano")
+  end
+
+  test "after Undo, the header and playback have the part's instrument again", ctx do
     view = open(ctx, [ctx.piano])
     choose(view, ctx.piano.id, "instrument", "6")
     view |> element("#parts-form") |> render_submit()
-    assert has_element?(view, "#version-instrument", "For Harpsichord")
+    assert has_element?(view, "#version-arrangement", "For Harpsichord")
+    assert has_element?(view, ~s(#transport[data-instrument*='"program":6']))
 
     view |> element("#palette-undo") |> render_click()
 
-    assert has_element?(view, "#version-instrument", "For Acoustic Grand Piano")
-    view |> element("#settings-button") |> render_click()
-    assert has_element?(view, "#settings-instrument option[selected][value='0']")
+    assert has_element?(view, "#version-arrangement", "For Acoustic Grand Piano")
+    assert has_element?(view, ~s(#transport[data-instrument*='"program":0']))
   end
 
   # A stored version with `parts` (and `notes` in its first bar), opened

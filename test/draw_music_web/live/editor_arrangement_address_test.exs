@@ -23,7 +23,7 @@ defmodule DrawMusicWeb.EditorArrangementAddressTest do
              "/compositions/#{id}/c-major/v/1"
 
     {:ok, view, _html} = live(conn, path)
-    assert has_element?(view, "#version-instrument", "For Flute")
+    assert has_element?(view, "#version-arrangement", "For Flute")
   end
 
   test "the version picker lists a key's arrangements under their names",

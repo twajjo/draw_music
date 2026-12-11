@@ -158,8 +158,7 @@ defmodule DrawMusicWeb.EditorDraftTest do
       "tempo_bpm" => "100",
       "tempo_marking" => "Moderato",
       "tempo_text" => "Moderato",
-      "pickup_beats" => "0",
-      "instrument" => "0"
+      "pickup_beats" => "0"
     }
 
     view

@@ -18,7 +18,7 @@ defmodule DrawMusicWeb.EditorLive do
   editing ones; two `:handle_info` hooks take the rest first:
   `DrawMusicWeb.EditorLive.ViewChanges` (Page / Strip, Sheet, the
   Preferences form) and `DrawMusicWeb.EditorLive.Versions` (Score
-  settings, the key, the instrument, saving).
+  settings, the key, the parts, saving).
   """
 
   use DrawMusicWeb, :live_view
@@ -72,7 +72,7 @@ defmodule DrawMusicWeb.EditorLive do
   def handle_info({DetailsDialog, :closed}, socket), do: {:noreply, assign(socket, :dialog, nil)}
 
   # The editor components' results (see `DrawMusicWeb.Editor.Intent`); the
-  # settings, key, instrument and saving ones go to `EditorLive.Versions`.
+  # settings, key, parts and saving ones go to `EditorLive.Versions`.
   # Play mode doesn't edit the score, step through its history or arm the
   # palette.
   def handle_info({:editor, intent}, %{assigns: %{editor_mode: :play}} = socket)
@@ -187,7 +187,7 @@ defmodule DrawMusicWeb.EditorLive do
      |> lay_out_after_join()
      # Hooks taking some components' results before `handle_info/2`: the
      # view (Page / Strip, Sheet, the Preferences form), then the version
-     # (settings, key, instrument, saving).
+     # (settings, key, parts, saving).
      |> ViewChanges.attach()
      |> Versions.attach()}
   end
@@ -206,7 +206,7 @@ defmodule DrawMusicWeb.EditorLive do
       <.editor_header
         composition={@composition}
         version={@version}
-        instrument={Score.instrument(@session.score)}
+        parts={@session.score.parts}
       />
       <.live_component
         :if={@restored_draft?}

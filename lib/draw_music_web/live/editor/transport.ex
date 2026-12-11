@@ -26,7 +26,8 @@ defmodule DrawMusicWeb.Editor.Transport do
     * Edit mode: stop;
     * a new selection while paused or rewound: stop, so Play starts the
       new bounds instead of resuming the old ones;
-    * a new version instrument: playback uses it from the next Play.
+    * a new instrument for the first part: playback uses it from the
+      next Play.
 
   ## Inputs
     * `:id`: the component's id (required by LiveView).
@@ -34,13 +35,13 @@ defmodule DrawMusicWeb.Editor.Transport do
     * `:selection`: the selected ids (a `MapSet`), which set the bounds.
     * `:engraved`: the laid-out score, for where measures and lines start.
     * `:editor_mode`: `:edit` or `:play`.
-    * `:instrument`: the version's instrument (a GM program).
+    * `:instrument`: the instrument playback starts on, the first part's
+      (a GM program); each part plays its own from PR 12.
     * `:lines?`: whether the layout has lines of music to skip by.
 
   ## Intents
     * `{:session, fun}`: choosing measures selects them; Whole piece
       clears the selection.
-    * `{:instrument, program}`: "Set as version Instrument".
     * `{:flash, kind, message}`: nothing to play; the instrument fell back
       to the synth.
   """
@@ -59,7 +60,7 @@ defmodule DrawMusicWeb.Editor.Transport do
   # ignores a stray one. The hook's reports (`playback_state`,
   # `playback_ended`) count in both modes: the instrument loads in Edit too.
   @play_events ~w(play rewind skip stop to_end toggle_loop set_measures whole_piece
-                  set_playback_instrument use_playback_instrument)
+                  set_playback_instrument)
 
   @impl true
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
@@ -188,11 +189,6 @@ defmodule DrawMusicWeb.Editor.Transport do
      |> push_event("loop", %{on: loop?})}
   end
 
-  def handle_event("use_playback_instrument", _params, socket) do
-    Intent.notify({:instrument, socket.assigns.playback_instrument})
-    {:noreply, socket}
-  end
-
   # Whole piece: the selection cleared, the bounds are measures 1 to N.
   def handle_event("whole_piece", _params, %{assigns: %{playback: :playing}} = socket) do
     {:noreply, socket}
@@ -245,7 +241,6 @@ defmodule DrawMusicWeb.Editor.Transport do
         lines?={@lines?}
         instrument_name={@instrument_source.name}
         playback_instrument={@playback_instrument}
-        version_instrument={@instrument}
         instrument_options={@instrument_options}
         range={@range}
         target={@myself}
@@ -395,7 +390,7 @@ defmodule DrawMusicWeb.Editor.Transport do
      |> stop_if(stale?)
      |> drop_paused(reselected?)
      |> reset_cursor(stale? or reselected?)
-     |> follow_version_instrument(old)
+     |> follow_first_part_instrument(old)
      |> assign_range()}
   end
 
@@ -438,15 +433,15 @@ defmodule DrawMusicWeb.Editor.Transport do
 
   defp drop_paused(socket, _reselected?), do: socket
 
-  # A new version instrument (from the settings, or this component's "Set"
-  # button) is also what playback uses next; so is the first one.
-  defp follow_version_instrument(%{assigns: %{instrument: program}} = socket, %{
+  # A new instrument for the first part (from the parts dialog, or Undo)
+  # is also what playback uses next; so is the first one.
+  defp follow_first_part_instrument(%{assigns: %{instrument: program}} = socket, %{
          instrument: program
        }) do
     socket
   end
 
-  defp follow_version_instrument(socket, _old) do
+  defp follow_first_part_instrument(socket, _old) do
     assign_playback_instrument(socket, socket.assigns.instrument)
   end
 

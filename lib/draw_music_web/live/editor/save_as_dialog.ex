@@ -15,7 +15,7 @@ defmodule DrawMusicWeb.Editor.SaveAsDialog do
     * `:version`: the `DrawMusic.Library.Version` being edited (required).
     * `:key`: the new composition's key, as `%{sf: sf, mode: mode}` (required).
     * `:version_attrs`: what the first version stores, as built by
-      `DrawMusicWeb.EditorSupport.Settings.version_attrs/3` (required).
+      `DrawMusicWeb.EditorSupport.Settings.version_attrs/2` (required).
 
   ## Intents
     * `{:saved, version, message}`: the new composition's first version.
