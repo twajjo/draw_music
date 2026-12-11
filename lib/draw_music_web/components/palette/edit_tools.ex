@@ -83,7 +83,7 @@ defmodule DrawMusicWeb.Palette.EditTools do
   def edit_tools(assigns) do
     ~H"""
     <div id="palette-edit" class="contents">
-      <div class="col-start-3 row-start-1 ml-3 flex min-w-0 flex-nowrap items-stretch gap-2">
+      <div class="col-start-1 row-start-1 flex min-w-0 flex-nowrap items-stretch gap-2">
         <.durations armed={@armed} row_kind={@row_kind} target={@target} />
         <.beat_sign beat={@beat} />
         <div class="join" role="group" aria-label="Ties and chords">
@@ -97,7 +97,7 @@ defmodule DrawMusicWeb.Palette.EditTools do
         </div>
       </div>
 
-      <div class="col-start-3 row-start-2 ml-3 flex min-w-0 flex-nowrap items-stretch gap-2">
+      <div class="col-start-1 row-start-2 flex min-w-0 flex-nowrap items-stretch gap-2">
         <.modifiers armed={@armed} row_kind={@row_kind} target={@target} />
         <.placing_toggle insert?={@insert?} target={@target} />
         <.key_menu suggestion={@key_suggestion} target={@target} />

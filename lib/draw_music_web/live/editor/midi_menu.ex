@@ -77,7 +77,7 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
           <span id={"#{@id}-light"} phx-update="ignore" class="contents">
             <span data-light class="size-2 rounded-full bg-base-content/30"></span>
           </span>
-          MIDI
+          MIDI capture
         </:summary>
         <div class="dropdown-content z-30 mt-1 w-72 space-y-3 rounded-box border border-base-300 bg-base-100 p-3 shadow-lg">
           <div id={"#{@id}-device"} phx-update="ignore" class="space-y-2">

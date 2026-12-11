@@ -32,8 +32,7 @@ defmodule DrawMusicWeb.PaletteComponents do
   end
 
   @doc """
-  The Edit and Play buttons, the toolbar's first two grid columns (Page
-  and Strip fall into the same columns below them).
+  The Edit and Play buttons, first in the toolbar's strip.
   """
   attr :editor_mode, :atom, required: true, values: [:edit, :play]
   attr :target, :any, default: nil, doc: "the component their clicks go to"
@@ -42,7 +41,7 @@ defmodule DrawMusicWeb.PaletteComponents do
     assigns = assign(assigns, :modes, @modes)
 
     ~H"""
-    <div class="join contents" role="group" aria-label="Mode">
+    <div class="join" role="group" aria-label="Mode">
       <.tool_button
         :for={{mode, label, icon} <- @modes}
         id={"palette-mode-#{mode}"}
@@ -52,7 +51,7 @@ defmodule DrawMusicWeb.PaletteComponents do
         phx-value-mode={mode}
         pressed={@editor_mode == mode}
         square={false}
-        class={["join-item row-start-1 h-auto w-full gap-1", mode_column(mode)]}
+        class="join-item h-auto gap-1"
       >
         <.icon name={icon} class="size-4" />
         {label}
@@ -60,7 +59,4 @@ defmodule DrawMusicWeb.PaletteComponents do
     </div>
     """
   end
-
-  defp mode_column(:edit), do: "col-start-1"
-  defp mode_column(:play), do: "col-start-2"
 end

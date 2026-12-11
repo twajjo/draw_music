@@ -34,9 +34,9 @@ defmodule DrawMusicWeb.Palette.PlayControls do
         instrument_name={@instrument_name}
         target={@target}
       />
-      <%!-- Under the transport and on under help and Save, so its right
-           edge lines up with theirs and the score's. --%>
-      <div class="col-start-3 col-end-5 row-start-2 ml-3 flex min-w-0 flex-nowrap items-center justify-between gap-3">
+      <%!-- Under the transport, the full width, so its right edge lines
+           up with the strip's and the score's. --%>
+      <div class="col-start-1 row-start-2 flex min-w-0 flex-nowrap items-center justify-between gap-3">
         <.instrument_picker
           instrument_name={@instrument_name}
           playback_instrument={@playback_instrument}
@@ -233,7 +233,7 @@ defmodule DrawMusicWeb.Palette.PlayControls do
   defp transport(assigns) do
     ~H"""
     <div
-      class="join col-start-3 row-start-1 ml-3 self-center justify-self-start"
+      class="join col-start-1 row-start-1 self-center justify-self-start"
       role="group"
       aria-label="Playback"
     >

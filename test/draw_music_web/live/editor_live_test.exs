@@ -22,6 +22,27 @@ defmodule DrawMusicWeb.EditorLiveTest do
     assert has_element?(view, "#score-editor[data-show-note-names='false']")
   end
 
+  # The tools get the toolbar's full width, so nothing overlaps them; what
+  # is in both modes sits in a thin strip above them, always in one place.
+  test "the mode, view and saving controls sit in a strip above the tools", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/")
+
+    for id <- ~w(palette-mode-edit palette-mode-play score-layout) do
+      assert has_element?(view, "#palette-strip-left ##{id}"), id
+    end
+
+    # In the middle, so Save growing to "Save as new version" never moves them.
+    for id <- ~w(midi-menu score-paper-toggle palette-help) do
+      assert has_element?(view, "#palette-strip-middle ##{id}"), id
+    end
+
+    assert has_element?(view, "#palette-strip-right #save")
+    assert has_element?(view, "#midi-menu-button", "MIDI capture")
+
+    assert has_element?(view, "#palette-tools #settings-button")
+    refute has_element?(view, "#palette-tools #save")
+  end
+
   # A long score would otherwise be engraved and sent twice; the first,
   # static page only stands in until the LiveView connects.
   test "the static page says the score is loading; the live one draws it",

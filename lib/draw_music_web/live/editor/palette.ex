@@ -1,10 +1,13 @@
 defmodule DrawMusicWeb.Editor.Palette do
   @moduledoc """
-  The editor's toolbar, two rows tall, as a standalone LiveComponent: the
-  Edit/Play switch, Edit mode's tools (`DrawMusicWeb.Palette.EditTools`),
-  the `:play_controls` slot, help and the `:trailing` slot (save), with the
-  `:below_trailing` slot under it (the Sheet button). It
-  handles its buttons and its keyboard shortcuts (the colocated
+  The editor's toolbar as a standalone LiveComponent: a thin strip of
+  what is in both modes (the Edit/Play switch and the `:below_mode` slot,
+  Page and Strip, on the left; the `:below_trailing` slot, MIDI capture
+  and Sheet, and help in the middle; the `:trailing` slot, save, on the
+  right, free to grow without moving a button) over the current
+  mode's two full-width rows of tools (`DrawMusicWeb.Palette.EditTools`,
+  or the `:play_controls` slot). Nothing moves with the window's width or
+  the mode. It handles its buttons and its keyboard shortcuts (the colocated
   `.PaletteKeys` hook) and reports the results.
 
   The palette's state (what is armed, notes or rests, Insert or Overlay)
@@ -221,11 +224,9 @@ defmodule DrawMusicWeb.Editor.Palette do
 
   @impl true
   @spec render(map()) :: Phoenix.LiveView.Rendered.t()
-  # A two-row grid: the Edit/Play switch top left (Page and Strip, the
-  # `:below_mode` slot, under it), help and save top right (the
-  # `:below_trailing` slot, Sheet, under them), and the current
-  # mode's two rows of controls between them. Each row is a palette piece
-  # tall (h-10) in both modes, so switching modes doesn't move the score.
+  # The strip (h-8), then the current mode's two rows of tools, each a
+  # palette piece tall (h-10) in both modes, so switching modes doesn't move
+  # the score. The tools get the full width, room for more later.
   def render(assigns) do
     ~H"""
     <div
@@ -235,32 +236,40 @@ defmodule DrawMusicWeb.Editor.Palette do
       phx-hook=".PaletteKeys"
       phx-target={@myself}
       data-mode={@editor_mode}
-      class="sticky top-0 z-20 grid grid-cols-[auto_auto_1fr_auto] grid-rows-[2.5rem_2.5rem] items-stretch gap-y-1 border-b border-base-300 bg-base-100/95 px-1 py-2 backdrop-blur"
+      class="sticky top-0 z-20 flex flex-col gap-1 border-b border-base-300 bg-base-100/95 px-1 py-2 backdrop-blur"
     >
-      <.mode_switch editor_mode={@editor_mode} target={@myself} />
-      <div class="contents">
-        {render_slot(@below_mode)}
+      <%!-- Two equal sides around the middle: Save growing on the right
+           never moves a button. --%>
+      <div id="palette-strip" class="grid h-8 grid-cols-[1fr_auto_1fr] items-stretch gap-2">
+        <div id="palette-strip-left" class="flex items-stretch gap-2">
+          <.mode_switch editor_mode={@editor_mode} target={@myself} />
+          {render_slot(@below_mode)}
+        </div>
+        <div id="palette-strip-middle" class="flex items-stretch gap-1">
+          {render_slot(@below_trailing)}
+          <.help_button />
+        </div>
+        <div id="palette-strip-right" class="flex items-stretch justify-end gap-1">
+          {render_slot(@trailing)}
+        </div>
       </div>
-      <.edit_tools
-        :if={@editor_mode == :edit}
-        armed={@armed}
-        row_kind={@row_kind}
-        insert?={@insert?}
-        beat={@beat}
-        can_undo?={@can_undo?}
-        can_redo?={@can_redo?}
-        mode={@mode}
-        key_suggestion={@key_suggestion}
-        target={@myself}
-      />
-      {render_slot(@play_controls)}
-      <%!-- Both rows end flush right, so Save sits over Sheet. --%>
-      <div class="col-start-4 row-start-1 ml-3 flex items-stretch justify-end gap-1">
-        <.help_button />
-        {render_slot(@trailing)}
-      </div>
-      <div class="col-start-4 row-start-2 ml-3 flex items-stretch justify-end gap-1">
-        {render_slot(@below_trailing)}
+      <div
+        id="palette-tools"
+        class="grid grid-cols-[minmax(0,1fr)] grid-rows-[2.5rem_2.5rem] items-stretch gap-y-1"
+      >
+        <.edit_tools
+          :if={@editor_mode == :edit}
+          armed={@armed}
+          row_kind={@row_kind}
+          insert?={@insert?}
+          beat={@beat}
+          can_undo?={@can_undo?}
+          can_redo?={@can_redo?}
+          mode={@mode}
+          key_suggestion={@key_suggestion}
+          target={@myself}
+        />
+        {render_slot(@play_controls)}
       </div>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".PaletteKeys">
         // The palette's keyboard shortcuts, sent to the palette. P works in

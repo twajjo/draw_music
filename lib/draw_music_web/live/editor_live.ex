@@ -239,14 +239,11 @@ defmodule DrawMusicWeb.EditorLive do
           />
         </:play_controls>
         <:below_mode>
-          <%!-- Its buttons are cells of the palette's grid, so Page and Strip
-               line up under Edit and Play, the same widths. --%>
           <.live_component
             module={LayoutToggle}
             id="score-layout"
             layout={@view.layout}
-            class="contents"
-            button_class="row-start-2 h-auto w-full"
+            button_class="h-auto"
           />
         </:below_mode>
         <:trailing>
