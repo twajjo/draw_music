@@ -113,6 +113,13 @@ defmodule DrawMusicWeb.Help.Shortcuts.Placing do
         modes: @edit,
         action: "Stop placing, or clear the selection"
       },
+      %Shortcut{
+        group: "Placing",
+        mouse: "place, drag or transpose past a range",
+        modes: @edit,
+        action:
+          "Each part's notes stay within its instrument's usual range (a flute from C4 to C7, a violin from G3 up): placing, dragging or transposing a note beyond it is refused, with a notice. Notes already outside it (from an import, say) are left alone. The piano and synths cover the whole keyboard"
+      },
       # Selecting and moving
       %Shortcut{
         group: "Selecting and moving",

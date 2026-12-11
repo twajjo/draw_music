@@ -3,7 +3,7 @@ defmodule DrawMusicWeb.Editor.NoteMenuTest do
 
   import Phoenix.LiveViewTest
 
-  alias DrawMusic.Music.{Context, Note, Score, Session}
+  alias DrawMusic.Music.{Context, Note, Part, Score, Session}
   alias DrawMusicWeb.ComponentHostLive
   alias DrawMusicWeb.Editor.NoteMenu
   alias DrawMusicWeb.EditorSupport.{ContextMenu, TempoTarget}
@@ -33,6 +33,41 @@ defmodule DrawMusicWeb.Editor.NoteMenuTest do
 
     view = host(conn, score, menu_for(c4))
     assert has_element?(view, "#menu-staff-treble")
+  end
+
+  # A one-staff part's notes have nowhere else to go.
+  test "a flute's notes get no staff items; a piano's do", %{conn: conn} do
+    flute = Part.new(73)
+    piano = Part.grand(0)
+
+    a4 = %Note{
+      id: Ecto.UUID.generate(),
+      part_id: flute.id,
+      staff: :treble,
+      value: :quarter,
+      step: 33
+    }
+
+    c4 = %Note{
+      id: Ecto.UUID.generate(),
+      part_id: piano.id,
+      staff: :treble,
+      value: :quarter,
+      step: 28
+    }
+
+    [measure] = Score.new().measures
+    score = %Score{parts: [flute, piano], measures: [%{measure | notes: [a4, c4]}]}
+
+    for menu <- [menu_for(a4), selection_menu([a4.id])] do
+      view = host(conn, score, menu)
+      refute has_element?(view, "#menu-staff-treble")
+      refute has_element?(view, "#menu-staff-bass")
+    end
+
+    for menu <- [menu_for(c4), selection_menu([a4.id, c4.id])] do
+      assert has_element?(host(conn, score, menu), "#menu-staff-bass")
+    end
   end
 
   test "an action reports its edit, then closes", %{conn: conn, score: score, e4: e4} do

@@ -120,6 +120,13 @@ defmodule DrawMusicWeb.Help.Shortcuts.Editing do
       },
       %Shortcut{
         group: "Editing",
+        mouse: "Parts button (palette)",
+        modes: @edit,
+        action:
+          "The parts, top to bottom as the score shows them, each with its name, short name, instrument and staff (treble, bass, alto, both...). Add a part, move one up or down, or remove one (removing a part with notes asks first; the last part stays). A new instrument brings its own name and staff, except what you typed yourself. Apply changes the score, and Undo takes it back. Apply is refused, with the bars named, when notes would fall outside an instrument's usual range, or a part going down to one staff has no free voice for the other staff's notes. New parts save as a new version"
+      },
+      %Shortcut{
+        group: "Editing",
         mouse: "Suggest key (palette)",
         modes: @edit,
         action:
@@ -130,7 +137,7 @@ defmodule DrawMusicWeb.Help.Shortcuts.Editing do
         mouse: "right-click",
         modes: @edit,
         action:
-          "The menu for what's selected, wherever you right-click in the music. One note or rest: its own menu (split, length, rest or note, ties, a tempo change here, copy, cut, paste here, delete); one tempo mark: its dialog. Two or more: the selection's menu (transpose, reverse, copy, cut, paste here, delete). Paste here puts what you copied in where the note or rest (or the selection) starts, as Ctrl+V does: ahead of it in Insert, replacing it in Overlay. With nothing selected, right-click a note or rest for its menu"
+          "The menu for what's selected, wherever you right-click in the music. One note or rest: its own menu (split, length, rest or note, ties, which staff for a part on two staves, a tempo change here, copy, cut, paste here, delete); one tempo mark: its dialog. Two or more: the selection's menu (transpose, reverse, copy, cut, paste here, delete). Paste here puts what you copied in where the note or rest (or the selection) starts, as Ctrl+V does: ahead of it in Insert, replacing it in Overlay. With nothing selected, right-click a note or rest for its menu"
       },
       %Shortcut{
         group: "Editing",

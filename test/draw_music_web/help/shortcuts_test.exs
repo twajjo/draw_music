@@ -34,6 +34,17 @@ defmodule DrawMusicWeb.Help.ShortcutsTest do
     end
   end
 
+  test "the Parts button has an entry; there's no version-instrument button" do
+    gestures = for %{mouse: mouse} <- Shortcuts.all(), mouse, do: mouse
+
+    assert "Parts button (palette)" in gestures
+    refute "Set as version Instrument" in gestures
+  end
+
+  test "the range rule has an entry" do
+    assert Enum.any?(Shortcuts.all(), &(&1.mouse == "place, drag or transpose past a range"))
+  end
+
   test "every entry belongs to a known group and mode" do
     for shortcut <- Shortcuts.all() do
       assert shortcut.group in Shortcuts.groups()

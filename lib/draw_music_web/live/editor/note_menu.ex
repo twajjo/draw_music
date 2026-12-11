@@ -31,7 +31,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
   use DrawMusicWeb, :live_component
 
   alias DrawMusic.Engraving.Smufl
-  alias DrawMusic.Music.{Clipboard, Context, Entry, Score, Session, Timeline}
+  alias DrawMusic.Music.{Clipboard, Context, Entry, Part, Score, Session, Timeline}
   alias DrawMusicWeb.Editor.{Intent, Messages}
   alias DrawMusicWeb.EditorSupport.{Commands, ContextMenu, TempoTarget}
 
@@ -133,7 +133,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
       <.menu_box menu={@menu} width="w-56" target={@myself}>
         <p class="px-2 pb-1 text-[0.65rem] opacity-60">{length(@menu.ids)} selected</p>
         <.transpose_items target={@myself} />
-        <.staff_items target={@myself} />
+        <.staff_items :if={@staff_choice?} target={@myself} />
         <.separator />
         <.item id="menu-reverse" action="reverse" target={@myself}>Reverse</.item>
         <.separator />
@@ -152,7 +152,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
         <.item id="menu-split" action="split" target={@myself}>Split in two</.item>
         <.length_items target={@myself} />
         <.separator />
-        <.note_items :if={@menu.kind == :note} target={@myself} />
+        <.note_items :if={@menu.kind == :note} staff_choice?={@staff_choice?} target={@myself} />
         <.item :if={@menu.kind == :rest} id="menu-to-note" action="to_note" target={@myself}>
           Make it a note here
         </.item>
@@ -176,6 +176,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
       assigns
       |> Map.put_new(:insert?, false)
       |> Map.put_new(:clipboard, nil)
+      |> Map.put(:staff_choice?, staff_choice?(assigns.score, assigns.menu.ids))
 
     {:ok, assign(socket, assigns)}
   end
@@ -322,8 +323,9 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
     """
   end
 
+  attr :staff_choice?, :boolean, required: true
   attr :target, :any, required: true
-  # A note's own actions: chords, rest, ties.
+  # A note's own actions: chords, rest, ties, and its staff in a grand part.
   defp note_items(assigns) do
     ~H"""
     <.item id="menu-add-third-above" action="add_third_above" target={@target}>
@@ -335,7 +337,7 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
     <.item id="menu-to-rest" action="to_rest" target={@target}>Make it a rest</.item>
     <.item id="menu-tie-next" action="tie_next" target={@target}>Tie to the next note</.item>
     <.item id="menu-untie" action="untie" target={@target}>Remove ties</.item>
-    <.staff_items target={@target} />
+    <.staff_items :if={@staff_choice?} target={@target} />
     """
   end
 
@@ -351,6 +353,20 @@ defmodule DrawMusicWeb.Editor.NoteMenu do
     ~H"""
     <div class="my-1 border-t border-base-300" />
     """
+  end
+
+  # Whether any of the notes `ids` can change staff: a note of a part on
+  # one staff has nowhere else to go. A note of no known part can.
+  defp staff_choice?(%Score{parts: parts, measures: measures}, ids) do
+    one_staff =
+      for %Part{layout: layout, id: id} <- parts, layout != :grand, into: MapSet.new(), do: id
+
+    chosen = MapSet.new(ids)
+
+    Enum.any?(
+      for(measure <- measures, note <- measure.notes, note.id in chosen, do: note.part_id),
+      &(not MapSet.member?(one_staff, &1))
+    )
   end
 
   attr :target, :any, required: true

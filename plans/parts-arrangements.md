@@ -329,3 +329,36 @@ Each PR keeps a one-part grand score working exactly as today.
       hint name the alto's letters too.
     - The note menu's "Put on the treble/bass staff" for one-staff parts
       is left for PR 10.
+- **PR 10, the parts dialog (done, split; design
+  `plans/parts-dialog-design.md`, plan `plans/parts-dialog-plan.md`):**
+  - **10a (done, #130):** the instrument catalog
+    (`DrawMusic.Music.Instruments`): per GM program, the usual
+    orchestration range (concert pitch), default staff and short name.
+  - **10b (done, #131):** notes stay within their part's range when placed,
+    dragged or transposed; notes already outside it are left alone,
+    rebarring included (`Rebuild.rebuild/4` compares with the old score).
+    A voice fix (voices grouped by part and staff) went in on its own, #132.
+  - **10c (done, #133):** `Editing.apply_parts/3` applies a new list of
+    parts: added, removed (with their notes), reordered, renamed,
+    re-instrumented, re-staffed. A grand part going to one staff moves the
+    other staff's notes into a free voice. It is refused whole when notes
+    would fall out of range or no voice is free.
+  - **10d (done, #134):** a version is saved with its score's parts; a
+    parts change saves only as a new version ("Save as new version").
+  - **Palette strip (done, #135):** the controls both modes share sit in a
+    thin strip above full-width tools; buttons never move.
+  - **10e (done, #136):** the parts dialog (`Editor.PartsDialog`,
+    `EditorSupport.PartsDraft`), with Apply (undoable). The instrument the
+    editor shows is the first part's (`Score.instrument/1`).
+  - **10f-1 (done, #137):** instruments are set only in Parts: Score
+    settings and the transport lose theirs. The header reads "For" and the
+    arrangement's name ("For Flute, Viola and Piano").
+  - **10f-2:** the note menu offers "Put on the treble/bass staff" only
+    for notes in a two-staff part; the cheat sheet explains Parts and the
+    range rule.
+  - Deferred, from the reviews: a mixed flute-and-piano selection moves
+    only the piano notes, with no notice; a long "For …" header for many
+    parts isn't shortened; the parts dialog's list goes stale if Undo
+    happens while it's open; no focus moves into the dialog when it opens.
+  - Next: PR 11 onward (see Milestones and PRs). Until PR 12, everything plays on
+    the first part's instrument.
