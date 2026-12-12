@@ -92,6 +92,8 @@ Each PR keeps a one-part grand score working exactly as today.
 10. The parts dialog: add, remove, reorder, rename, re-instrument; the
     generation rule in the save menu; the header's arrangement name.
 11. MIDI entry into a chosen part (the MIDI menu).
+    Then, its own project (asked 2026-12-11): real-time MIDI recording
+    with a metronome (count-in, notes land where they fall in time).
 
 **E. Playback and MIDI**
 12. One instrument per part in the transport.

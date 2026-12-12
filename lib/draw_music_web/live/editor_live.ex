@@ -121,14 +121,27 @@ defmodule DrawMusicWeb.EditorLive do
   # Edit narrows the selection to its first event; entering Play keeps it.
   # Keys played on a MIDI keyboard: one edit at the cursor (else the
   # start), as long as the palette's length rule says; the cursor follows.
+  # The part they go into is pinned as the menu's choice, so a default
+  # never moves under the player when parts are added later.
   def handle_info({:editor, {:keys, %KeysPlayed{} = keys}}, socket) do
     %{palette: palette, session: session} = socket.assigns
     length = KeyEntry.entry_length(palette.midi_length, palette.armed, keys.held_ms)
+    part = KeyEntry.entry_part(session.score.parts, palette.midi_part_id)
 
     edit =
-      KeyEntry.edit(keys.midis, length, palette.row_kind, session.cursor || 0, palette.insert?)
+      KeyEntry.edit(
+        keys.midis,
+        length,
+        palette.row_kind,
+        session.cursor || 0,
+        palette.insert?,
+        part
+      )
 
-    {:noreply, Edit.edit_and_follow(socket, edit)}
+    {:noreply,
+     socket
+     |> update(:palette, &PaletteState.change(&1, %{midi_part_id: part && part.id}))
+     |> Edit.edit_and_follow(edit)}
   end
 
   def handle_info({:editor, {:mode, mode}}, socket) when mode in [:edit, :play] do
@@ -266,6 +279,8 @@ defmodule DrawMusicWeb.EditorLive do
             id="midi-menu"
             editor_mode={@editor_mode}
             midi_length={@palette.midi_length}
+            parts={@session.score.parts}
+            midi_part={KeyEntry.entry_part(@session.score.parts, @palette.midi_part_id)}
           />
           <.live_component module={PaperToggle} id="score-paper-toggle" paper={@view.paper} />
         </:below_trailing>

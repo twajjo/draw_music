@@ -3,7 +3,11 @@ defmodule DrawMusicWeb.Editor.MidiMenuTest do
   use DrawMusicWeb.ConnCase, async: true
 
   import Phoenix.LiveViewTest
+  import DrawMusic.LibraryFixtures
   import DrawMusicWeb.EditorHelpers
+
+  alias DrawMusic.Music.{Measure, Part, Score}
+  alias DrawMusicWeb.LibraryComponents
 
   setup :register_and_log_in_user
 
@@ -50,6 +54,101 @@ defmodule DrawMusicWeb.Editor.MidiMenuTest do
     keys(view, %{"notes" => "C4"})
     assert notes_of(view) == []
   end
+
+  describe "Into part" do
+    setup do
+      %{flute: Part.new(73), piano: Part.grand(0)}
+    end
+
+    test "lists the parts, starting on the first grand part", ctx do
+      view = open(ctx, [ctx.flute, ctx.piano])
+
+      assert has_element?(view, "#midi-menu-part option[value='#{ctx.flute.id}']", "Flute")
+      assert has_element?(view, "#midi-menu-part option[selected][value='#{ctx.piano.id}']")
+    end
+
+    test "keys go into the chosen part; the button's label stays", ctx do
+      view = open(ctx, [ctx.flute, ctx.piano])
+
+      choose_part(view, ctx.flute.id)
+      keys(view, %{"notes" => [72]})
+
+      assert [%{part_id: id}] = placed(view)
+      assert id == ctx.flute.id
+      assert has_element?(view, "#midi-menu-part option[selected][value='#{ctx.flute.id}']")
+      assert has_element?(view, "#midi-menu-button", "MIDI capture")
+      refute has_element?(view, "#midi-menu-button", "Flute")
+    end
+
+    test "a part that isn't the score's is ignored", ctx do
+      view = open(ctx, [ctx.flute, ctx.piano])
+      choose_part(view, ctx.flute.id)
+
+      choose_part(view, "zz")
+
+      assert has_element?(view, "#midi-menu-part option[selected][value='#{ctx.flute.id}']")
+      keys(view, %{"notes" => [72]})
+      assert [%{part_id: id}] = placed(view)
+      assert id == ctx.flute.id
+    end
+
+    test "a chord with a key outside the part's range is refused whole", ctx do
+      view = open(ctx, [ctx.piano])
+
+      # The piano's lowest key is A0, MIDI 21.
+      keys(view, %{"notes" => [20, 60]})
+
+      assert placed(view) == []
+      assert has_element?(view, "#flash-error")
+    end
+
+    test "a removed chosen part falls back to the default", ctx do
+      view = open(ctx, [ctx.flute, ctx.piano])
+      choose_part(view, ctx.flute.id)
+
+      view |> element("#parts-button") |> render_click()
+      view |> element("#part-#{ctx.flute.id}-remove") |> render_click()
+      view |> element("#parts-form") |> render_submit()
+
+      assert has_element?(view, "#midi-menu-part option[selected][value='#{ctx.piano.id}']")
+      keys(view, %{"notes" => [60]})
+      assert [%{part_id: id}] = placed(view)
+      assert id == ctx.piano.id
+    end
+
+    test "once keys go in, the default part stays put when parts are added", ctx do
+      view = open(ctx, [ctx.flute])
+      keys(view, %{"notes" => [72]})
+
+      view |> element("#parts-button") |> render_click()
+      view |> element("#parts-add") |> render_click()
+      view |> element("#parts-form") |> render_submit()
+
+      assert has_element?(view, "#midi-menu-part option[selected][value='#{ctx.flute.id}']")
+      keys(view, %{"notes" => [74]})
+      assert Enum.map(placed(view), & &1.part_id) == [ctx.flute.id, ctx.flute.id]
+    end
+
+    test "with one part there's nothing to choose", ctx do
+      view = open(ctx, [ctx.piano])
+      assert has_element?(view, "#midi-menu-part[disabled]")
+    end
+  end
+
+  defp choose_part(view, id) do
+    view |> element("#midi-menu-part-form") |> render_change(%{"part" => id})
+  end
+
+  # A stored version of `parts`, open in the editor.
+  defp open(ctx, parts) do
+    score = %{Score.new() | parts: parts, measures: [Measure.new()]}
+    version = version_fixture(ctx.scope, version: %{score: score})
+    path = LibraryComponents.version_path(version.key.composition.id, version.key, version)
+    {:ok, view, _html} = live(ctx.conn, path)
+    view
+  end
+
+  defp placed(view), do: for(m <- session_of(view).score.measures, n <- m.notes, do: n)
 
   defp keys(view, params), do: view |> element("#midi-menu") |> render_hook("play_keys", params)
 end

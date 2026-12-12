@@ -4,8 +4,10 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
   `plans/midi-input.md`). Shown only in browsers with Web MIDI.
 
   The menu turns MIDI on or off (turning it on asks the browser's
-  permission), picks the keyboard, and sets how long a played note is for
-  this session (the user's preference to start with). Its colocated hook
+  permission), picks the keyboard, chooses the part the keys go into, and
+  sets how long a played note is for this session (the user's preference
+  to start with). The part shows only inside the menu: the button's label
+  never changes, so it never moves its neighbours. Its colocated hook
   owns Web MIDI, through WEBMIDI.js: each key sounds at once on the
   playback instrument, in both modes; in Edit mode the keys pressed within
   50 ms of the first are gathered into one chord and reported. The on/off
@@ -18,6 +20,9 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
     * `:id`: the menu's id.
     * `:editor_mode`: `:edit` or `:play` (in Play mode keys only sound).
     * `:midi_length`: this session's length rule, `:picked` or `:held`.
+    * `:parts`: the score's parts, to choose from.
+    * `:midi_part`: the part keys go into now
+      (`DrawMusicWeb.EditorSupport.KeyEntry.entry_part/2`).
 
   ## Messages to the parent
   Through `DrawMusicWeb.Editor.Intent`:
@@ -25,6 +30,8 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
       (`DrawMusicWeb.EditorSupport.KeysPlayed`).
     * `{:palette, %{midi_length: rule}}`: the length rule chosen for the
       session.
+    * `{:palette, %{midi_part_id: id}}`: the part chosen for the session,
+      one of `:parts`.
   """
 
   use DrawMusicWeb, :live_component
@@ -49,6 +56,14 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
 
   def handle_event("set_length", %{"length" => length}, socket) when length in ~w(picked held) do
     Intent.notify({:palette, %{midi_length: String.to_existing_atom(length)}})
+    {:noreply, socket}
+  end
+
+  def handle_event("set_part", %{"part" => id}, socket) do
+    if Enum.any?(socket.assigns.parts, &(&1.id == id)) do
+      Intent.notify({:palette, %{midi_part_id: id}})
+    end
+
     {:noreply, socket}
   end
 
@@ -93,6 +108,7 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
             </label>
             <p data-status class="text-xs opacity-70"></p>
           </div>
+          <.part_choice id={@id} parts={@parts} midi_part={@midi_part} target={@myself} />
           <div class="space-y-1">
             <p class="text-sm opacity-70">Length of a played note, for now</p>
             <div id={"#{@id}-length"} class="join w-full" role="radiogroup">
@@ -301,6 +317,35 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
         }
       </script>
     </div>
+    """
+  end
+
+  attr :id, :string, required: true
+  attr :parts, :list, required: true
+  attr :midi_part, :any, required: true
+  attr :target, :any, required: true
+  # The part the keys go into, of the score's parts; with one, nothing to
+  # choose.
+  defp part_choice(assigns) do
+    ~H"""
+    <form id={"#{@id}-part-form"} phx-change="set_part" phx-target={@target} class="space-y-1">
+      <label for={"#{@id}-part"} class="block text-sm opacity-70">Into part</label>
+      <select
+        id={"#{@id}-part"}
+        name="part"
+        disabled={length(@parts) < 2}
+        class="select select-sm w-full"
+      >
+        <option
+          :for={part <- @parts}
+          value={part.id}
+          selected={@midi_part && part.id == @midi_part.id}
+        >
+          {part.name}
+        </option>
+      </select>
+      <p :if={length(@parts) < 2} class="text-xs opacity-70">Add parts with the Parts button</p>
+    </form>
     """
   end
 end

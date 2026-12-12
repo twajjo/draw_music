@@ -94,17 +94,17 @@ defmodule DrawMusicWeb.Help.Shortcuts.Placing do
       },
       %Shortcut{
         group: "Placing",
-        mouse: "MIDI menu, beside Sheet",
+        mouse: "MIDI capture menu, beside Sheet",
         modes: @edit,
         action:
-          "Play notes in from a MIDI keyboard (Chrome and Edge; Firefox asks first; not Safari, where the menu doesn't show). Turn on Use a MIDI keyboard (the browser asks permission) and pick the keyboard; the light is green while one is connected, and both are remembered. Length of a played note: the palette's picked value, or as long as you hold the keys, for now; your usual choice is in Preferences › Note entry"
+          "Play notes in from a MIDI keyboard (Chrome and Edge; Firefox asks first; not Safari, where the menu doesn't show). Turn on Use a MIDI keyboard (the browser asks permission) and pick the keyboard; the light is green while one is connected, and both are remembered. Into part: the part the keys go into, for now (at first the first piano-like part, else the first part, kept once you play so adding parts doesn't move it; back to that if the chosen part is removed). Length of a played note: the palette's picked value, or as long as you hold the keys, for now; your usual choice is in Preferences › Note entry"
       },
       %Shortcut{
         group: "Placing",
         mouse: "play a MIDI keyboard",
         modes: @edit,
         action:
-          "Each key sounds, and goes in at the cursor (the thin blue line), which then moves on after it, so you can play a tune in note by note. Keys pressed together make a chord; middle C and above go on the treble staff, below it on the bass, each spelled in the key. Picked length: the palette's value (a quarter if nothing is picked); as held: the nearest value from a whole note to a 16th at the tempo there. With the palette on rests (R) a key enters a rest. Insert and Overlay work as for a click, and each press is one undo step",
+          "Each key sounds, and goes in at the cursor (the thin blue line), which then moves on after it, so you can play a tune in note by note. Keys pressed together make a chord, spelled in the key. In a part on two staves, middle C and above go on the treble staff, below it on the bass; a part on one staff takes them all. A key outside the part's range refuses the whole chord. Picked length: the palette's value (a quarter if nothing is picked); as held: the nearest value from a whole note to a 16th at the tempo there. With the palette on rests (R) a key enters a rest, on the part's top staff. Insert and Overlay work as for a click, and each press is one undo step",
         diagram: :midi_entry
       },
       %Shortcut{
