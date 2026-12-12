@@ -61,6 +61,50 @@ defmodule DrawMusic.Music.TempoMapTest do
            ]
   end
 
+  describe "tick_at/3" do
+    test "at a steady 120, one second is two quarters" do
+      assert TempoMap.tick_at(map([], 120), 0, 1.0) == 2 * @quarter
+      assert TempoMap.tick_at(map([], 120), @quarter, 0.5) == 2 * @quarter
+    end
+
+    test "it inverts seconds/3 across a tempo change and a rit." do
+      tempo_map = map([ramp(@quarter, 120, 3 * @quarter, 60), mark(4 * @quarter, 90)])
+
+      for tick <- [0, 500, @quarter, 1500, 2 * @quarter, 2900, 4 * @quarter, 7000] do
+        seconds = TempoMap.seconds(tempo_map, 0, tick)
+        assert_in_delta TempoMap.tick_at(tempo_map, 0, seconds), tick, 1
+      end
+    end
+
+    test "it inverts seconds/3 from a later start" do
+      tempo_map = map([ramp(@quarter, 120, 3 * @quarter, 60)])
+      seconds = TempoMap.seconds(tempo_map, 1500, 5000)
+
+      assert_in_delta TempoMap.tick_at(tempo_map, 1500, seconds), 5000, 1
+    end
+
+    test "a rit. between equal tempos is steady" do
+      tempo_map = map([ramp(0, 90, @quarter, 90)])
+
+      assert_in_delta TempoMap.seconds(tempo_map, 0, 2 * @quarter), 4 / 3, 1.0e-9
+      assert TempoMap.tick_at(tempo_map, 0, 4 / 3) == 2 * @quarter
+    end
+
+    test "it inverts seconds/3 from a segment's boundary" do
+      tempo_map = map([ramp(@quarter, 120, 3 * @quarter, 60)])
+      seconds = TempoMap.seconds(tempo_map, @quarter, 2500)
+
+      assert_in_delta TempoMap.tick_at(tempo_map, @quarter, seconds), 2500, 1
+    end
+
+    test "negative seconds go back at the tempo at from" do
+      # 120 at the mark: half a second back is one quarter.
+      tempo_map = map([mark(4 * @quarter, 120)])
+
+      assert TempoMap.tick_at(tempo_map, 4 * @quarter, -0.5) == 3 * @quarter
+    end
+  end
+
   defp map(tempos, bpm \\ 60),
     do: TempoMap.new(%Score{Score.new() | tempos: tempos}, %Context{tempo_bpm: bpm})
 
