@@ -116,14 +116,14 @@ Each PR is reviewed by a fresh reviewer before it is pushed, pushed on the user'
 
 **Interfaces:**
 - `%PlayedNote{midi :: 0..127, on_ms :: integer(), off_ms :: integer()}`.
-- `Take.parse(params, from_tick) :: {:ok, %Take{from_tick, notes: [PlayedNote.t()]}} | :error`, where `params` is `%{"notes" => [[midi, on_ms, off_ms], …]}`. It requires integers, MIDI in 0..127, `off_ms >= on_ms`, and `on_ms >= -600_000`, and allows at most 4000 notes.
+- `Take.parse(params, from_tick) :: {:ok, %Take{from_tick, notes: [PlayedNote.t()]}} | :error`, where `params` is `%{"notes" => [[midi, on_ms, off_ms], …]}`. It requires integers, MIDI in 0..127, `off_ms >= on_ms`, and `on_ms >= -600_000` (ten minutes), and `off_ms <= 1_800_000` (thirty minutes), and allows at most 4000 notes.
 - `Recording.record(score, ctx, %Recording{from_tick, notes: [PlayedNote.t()], part :: Part.t(), grid_ticks}) :: {:ok, Score.t(), [Ecto.UUID.t()]} | {:error, :nothing_played | :unrepresentable}`. The ids are of the notes placed. `Recording` is a struct in the music layer, so it never depends on the web layer's `Take`; the editor builds it from the `Take`.
 - `Recording.outside(notes :: [PlayedNote.t()], part :: Part.t()) :: non_neg_integer()`: how many keys are out of the part's range.
 - `Recording.grid_ticks(:quarter | :eighth | :sixteenth) :: pos_integer()`.
 
 **Rules `record/3` follows, in order:**
 1. ms become ticks with `TempoMap.tick_at(map, from_tick, ms / 1000)`.
-2. Starts and ends round to the grid. A note shorter than a grid step becomes one grid step. A start that rounds before `from_tick` is dropped.
+2. Starts and ends round to the grid, whose lines run from the barlines. A note lasts at least to the next grid line. A start up to half a grid step before `from_tick` starts there; an earlier one is dropped.
 3. Keys outside the part's range are dropped.
 4. Keys go on staves as in PR 11: a two-staff part splits at middle C (60), a one-staff part takes them all.
 5. `Voicing.entries/4` runs per staff, with the part's id.

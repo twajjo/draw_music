@@ -6,25 +6,54 @@ defmodule DrawMusicWeb.Editor.PaletteState do
   (the default) or overlays, how long notes played on a MIDI keyboard
   are (the user's preference to start with), and which part they go into
   (`midi_part_id`; nil for the default, see
-  `DrawMusicWeb.EditorSupport.KeyEntry.entry_part/2`). Changed by the
-  palette's and the MIDI capture menu's `{:palette, changes}` intents.
+  `DrawMusicWeb.EditorSupport.KeyEntry.entry_part/2`). Recording in time
+  (`plans/midi-recording-design.md`): whether a take is being recorded,
+  and this session's click, count-in (bars) and grid. Changed by the
+  palette's, the MIDI capture menu's and the recorder's
+  `{:palette, changes}` intents.
   """
 
   alias DrawMusicWeb.EditorSupport.Armed
 
-  defstruct armed: nil, row_kind: :note, insert?: true, midi_length: :picked, midi_part_id: nil
+  alias DrawMusic.Music.Recording
+
+  @fields [
+    :armed,
+    :row_kind,
+    :insert?,
+    :midi_length,
+    :midi_part_id,
+    :recording?,
+    :record_click?,
+    :record_count_in,
+    :record_grid
+  ]
+
+  defstruct armed: nil,
+            row_kind: :note,
+            insert?: true,
+            midi_length: :picked,
+            midi_part_id: nil,
+            recording?: false,
+            record_click?: true,
+            record_count_in: 1,
+            record_grid: :sixteenth
 
   @type t :: %__MODULE__{
           armed: Armed.t() | nil,
           row_kind: :note | :rest,
           insert?: boolean(),
           midi_length: :picked | :held,
-          midi_part_id: Ecto.UUID.t() | nil
+          midi_part_id: Ecto.UUID.t() | nil,
+          recording?: boolean(),
+          record_click?: boolean(),
+          record_count_in: 0..2,
+          record_grid: Recording.grid()
         }
 
   @doc "`palette` with the `changes` a `{:palette, changes}` intent names."
   @spec change(t(), map()) :: t()
   def change(%__MODULE__{} = palette, changes) do
-    struct(palette, Map.take(changes, [:armed, :row_kind, :insert?, :midi_length, :midi_part_id]))
+    struct(palette, Map.take(changes, @fields))
   end
 end
