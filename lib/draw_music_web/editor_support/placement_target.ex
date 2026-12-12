@@ -3,8 +3,8 @@ defmodule DrawMusicWeb.EditorSupport.PlacementTarget do
   Where the user clicked to place, as validated from the browser's `place`
   event (see `DrawMusicWeb.EditorSupport.Placing.parse/1`): measure, offset into
   it, the part and its staff, step, and the alteration of a held modifier
-  (nil if none). A nil `part_id` is the score's first part (as MIDI entry
-  places, until it can choose one).
+  (nil if none). A nil `part_id` is the score's first part. MIDI entry
+  names the part chosen in the MIDI capture menu.
   """
 
   @enforce_keys [:measure, :offset, :staff, :step]

@@ -3,17 +3,21 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
   Notes played on a MIDI keyboard, entered at the insertion cursor like
   step entry in notation software (see `plans/midi-input.md`).
 
-  `edit/5` gives the edit for one key press, or one chord (keys pressed
-  together), as a `DrawMusic.Music.Session.edit/2` function:
+  `edit/6` gives the edit for one key press, or one chord (keys pressed
+  together), as a `DrawMusic.Music.Session.edit/2` function. The keys go
+  into one part, the one chosen in the MIDI capture menu
+  (`entry_part/2`):
 
     * each key is spelled in the key signature (`Pitch.spell/2`);
-    * C4 (MIDI 60) and above go on the treble staff, the rest on the bass;
-      the keys on one staff make one chord (or one note);
+    * in a part on two staves, C4 (MIDI 60) and above go on the treble
+      staff, the rest on the bass; a part on one staff takes them all on
+      it; the keys on one staff make one chord (or one note);
+    * a key outside the part's range refuses the whole chord;
     * the length is the palette's picked value (`picked/1`), or how long
       the keys were held, rounded to the nearest value from a whole note
       down to a 16th, dots allowed, at the tempo where they go (`held/2`);
-    * with the palette on rests, a rest of that length goes on the treble
-      staff, whatever the keys;
+    * with the palette on rests, a rest of that length goes on the part's
+      top staff, whatever the keys;
     * Insert and Overlay apply as for a click (`Placing.place_pitches/7`),
       locked measures included, and a bar is added past the end.
 
@@ -21,7 +25,7 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
   after it.
   """
 
-  alias DrawMusic.Music.{Duration, Pitch, TempoMap, Timeline}
+  alias DrawMusic.Music.{Duration, Part, Pitch, TempoMap, Timeline}
   alias DrawMusicWeb.EditorSupport.{Armed, PlacementTarget, Placing}
 
   @middle_c_midi 60
@@ -46,17 +50,26 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
           {:picked, {Duration.value(), 0..2}} | {:held, held_ms :: non_neg_integer()}
 
   @doc """
-  The edit entering `midis` (the keys, at least one) at tick `at_tick`,
-  `length` long, as notes or, with `row_kind` `:rest`, as a rest; Insert
-  mode if `insert?`.
+  The edit entering `midis` (the keys, at least one) into `part` at tick
+  `at_tick`, `length` long, as notes or, with `row_kind` `:rest`, as a
+  rest; Insert mode if `insert?`. The editor always names a part
+  (`entry_part/2`); a nil part, for a score with none, places on the
+  first part's id with a grand staff's split.
   """
-  @spec edit([0..127, ...], entry_length(), :note | :rest, non_neg_integer(), boolean()) ::
-          DrawMusic.Music.Session.edit()
-  def edit([_ | _] = midis, length, row_kind, at_tick, insert?) do
+  @spec edit(
+          [0..127, ...],
+          entry_length(),
+          :note | :rest,
+          non_neg_integer(),
+          boolean(),
+          Part.t() | nil
+        ) :: DrawMusic.Music.Session.edit()
+  def edit([_ | _] = midis, length, row_kind, at_tick, insert?, part) do
     fn score, ctx, lock ->
       armed = armed(row_kind, length_at(length, score, ctx, at_tick))
-      target = target_at(score, ctx, at_tick)
-      enter(score, ctx, armed, target, staves(midis, ctx), insert?, lock)
+      [top | _others] = kinds = part_staves(part)
+      target = %{target_at(score, ctx, at_tick) | part_id: part && part.id, staff: top}
+      enter(score, ctx, armed, target, staves(midis, ctx, kinds), insert?, lock)
     end
   end
 
@@ -67,6 +80,18 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
   @spec entry_length(:picked | :held, Armed.t() | nil, non_neg_integer() | nil) :: entry_length()
   def entry_length(:held, _armed, held_ms) when is_integer(held_ms), do: {:held, held_ms}
   def entry_length(_rule, armed, _held_ms), do: {:picked, picked(armed)}
+
+  @doc """
+  The part played keys go into: `chosen_id` if it is one of `parts`, else
+  the first on a grand staff (a piano, say), else the first. Nil with no
+  parts.
+  """
+  @spec entry_part([Part.t()], Ecto.UUID.t() | nil) :: Part.t() | nil
+  def entry_part(parts, chosen_id) do
+    Enum.find(parts, &(&1.id == chosen_id)) ||
+      Enum.find(parts, &(&1.layout == :grand)) ||
+      List.first(parts)
+  end
 
   @doc """
   The value and dots a held key is entered as: `held_ms` at `bpm` quarter
@@ -92,10 +117,9 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
     %Armed{kind: if(row_kind == :rest, do: :rest, else: :note), value: value, dots: dots}
   end
 
-  # A rest goes on the treble staff whatever was played.
+  # A rest goes on the part's top staff (the target's) whatever was played.
   defp enter(score, ctx, %Armed{kind: :rest} = armed, target, _staves, insert?, lock) do
-    with {:ok, score, id} <-
-           Placing.place(score, ctx, armed, %{target | staff: :treble}, insert?, lock) do
+    with {:ok, score, id} <- Placing.place(score, ctx, armed, target, insert?, lock) do
       {:ok, score, [id]}
     end
   end
@@ -117,18 +141,31 @@ defmodule DrawMusicWeb.EditorSupport.KeyEntry do
     held(held_ms, TempoMap.bpm_at(TempoMap.new(score, ctx), at_tick))
   end
 
-  # The keys on each staff, spelled, lowest first; a staff with none is left out.
-  defp staves(midis, ctx) do
-    {treble, bass} =
+  # The staves keys can go on: the part's own, or a grand staff's.
+  defp part_staves(nil), do: [:treble, :bass]
+  defp part_staves(%Part{} = part), do: Part.staves(part)
+
+  defp spelled(keys, ctx), do: Enum.map(keys, &Pitch.spell(&1, ctx.sf))
+
+  # The keys on each staff, spelled, lowest first, top staff first. On two
+  # staves they split at middle C, and a staff with none is left out; on
+  # one staff they are all on it.
+  defp staves(midis, ctx, [top, bottom]) do
+    {upper, lower} =
       midis |> Enum.uniq() |> Enum.sort() |> Enum.split_with(&(&1 >= @middle_c_midi))
 
-    for {staff, keys} <- [treble: treble, bass: bass], keys != [] do
-      {staff, Enum.map(keys, &Pitch.spell(&1, ctx.sf))}
+    for {staff, keys} <- [{top, upper}, {bottom, lower}], keys != [] do
+      {staff, spelled(keys, ctx)}
     end
   end
 
+  defp staves(midis, ctx, [only]) do
+    [{only, midis |> Enum.uniq() |> Enum.sort() |> spelled(ctx)}]
+  end
+
   # The bar holding the tick, or the bar just after the last one for a tick
-  # at the end (`Placing` adds that bar). The step is not used.
+  # at the end (`Placing` adds that bar). The staff is set by the caller;
+  # the step is not used.
   defp target_at(score, ctx, at_tick) do
     bars = Timeline.bars(score, ctx)
 
