@@ -30,14 +30,13 @@ defmodule DrawMusic.MidiCodec do
     Context,
     Duration,
     Editing,
-    Entry,
     KeyDetection,
-    Note,
     Pitch,
     Playback,
     Score,
     TempoChange,
-    Timeline
+    Timeline,
+    Voicing
   }
 
   alias ExMidi.MidiFile
@@ -78,8 +77,6 @@ defmodule DrawMusic.MidiCodec do
   @off_rank 1
   @on_rank 2
   @percussion_channel 9
-  # Overlaps shorter than a sixteenth are legato, not a second voice.
-  @legato Duration.ticks(:sixteenth)
   # The key is read from this many opening bars (or the whole piece, when
   # they hold too few notes to tell).
   @opening_bars 8
@@ -166,29 +163,6 @@ defmodule DrawMusic.MidiCodec do
     |> min(@tempo_range.last)
   end
 
-  # Repeated letters in a chord keep the first.
-  defp chord(keys, staff, voice, start, ticks, sf) do
-    spellings =
-      keys
-      |> Enum.map(&Pitch.spell(&1, sf))
-      |> Enum.uniq_by(&elem(&1, 0))
-
-    for {step, alter} <- spellings do
-      note = %Note{
-        id: Ecto.UUID.generate(),
-        staff: staff,
-        voice: voice,
-        offset: 0,
-        value: nil,
-        dots: 0,
-        step: step,
-        alter: alter
-      }
-
-      %Entry{kind: :note, start: start, ticks: ticks, event: note}
-    end
-  end
-
   defp conductor_track(composition, version) do
     credits =
       for {field, label} <- [
@@ -245,7 +219,8 @@ defmodule DrawMusic.MidiCodec do
       tempo_bpm: tempo_bpm
     }
 
-    entries = Enum.flat_map(staves, fn {staff, notes} -> voiced_entries(notes, staff, sf) end)
+    entries =
+      Enum.flat_map(staves, fn {staff, notes} -> Voicing.entries(notes, staff, sf, nil) end)
 
     with {:ok, score} <- Timeline.rebar(%{Score.new() | tempos: tempos}, ctx, entries) do
       {:ok,
@@ -568,43 +543,6 @@ defmodule DrawMusic.MidiCodec do
         _event -> nil
       end)
     end)
-  end
-
-  defp trim_legato(start, ticks, next)
-       when is_integer(next) and start + ticks > next and start + ticks - next < @legato do
-    next - start
-  end
-
-  defp trim_legato(_start, ticks, _next), do: ticks
-
-  # Notes struck together with the same length form a chord. Chords go in
-  # the lowest voice free when they start, higher chords first at a shared
-  # onset; one that finds all four voices busy is dropped.
-  defp voiced_entries(notes, staff, sf) do
-    onsets =
-      notes
-      |> Enum.map(&elem(&1, 1))
-      |> Enum.uniq()
-      |> Enum.sort()
-
-    next_onset = Map.new(Enum.zip(onsets, tl(onsets ++ [nil])))
-
-    notes
-    |> Enum.map(fn {key, start, ticks} ->
-      {key, start, trim_legato(start, ticks, next_onset[start])}
-    end)
-    |> Enum.group_by(fn {_key, start, ticks} -> {start, ticks} end, &elem(&1, 0))
-    |> Enum.sort_by(fn {{start, _ticks}, keys} -> {start, -Enum.max(keys)} end)
-    |> Enum.flat_map_reduce(Map.new(Note.voices(), &{&1, 0}), fn {{start, ticks}, keys}, free ->
-      case Enum.find(Note.voices(), &(free[&1] <= start)) do
-        nil ->
-          {[], free}
-
-        voice ->
-          {chord(keys, staff, voice, start, ticks, sf), Map.put(free, voice, start + ticks)}
-      end
-    end)
-    |> elem(0)
   end
 
   defp write(file) do

@@ -355,12 +355,24 @@ Each PR keeps a one-part grand score working exactly as today.
   - **10f-1 (done, #137):** instruments are set only in Parts: Score
     settings and the transport lose theirs. The header reads "For" and the
     arrangement's name ("For Flute, Viola and Piano").
-  - **10f-2:** the note menu offers "Put on the treble/bass staff" only
+  - **10f-2 (done, #138):** the note menu offers "Put on the treble/bass staff" only
     for notes in a two-staff part; the cheat sheet explains Parts and the
     range rule.
   - Deferred, from the reviews: a mixed flute-and-piano selection moves
     only the piano notes, with no notice; a long "For …" header for many
     parts isn't shortened; the parts dialog's list goes stale if Undo
     happens while it's open; no focus moves into the dialog when it opens.
-  - Next: PR 11 onward (see Milestones and PRs). Until PR 12, everything plays on
-    the first part's instrument.
+- **PR 11, MIDI entry into a chosen part (done, #139):** the MIDI capture
+  menu's "Into part" picks the part played keys go into
+  (`plans/midi-part-entry-design.md`). It starts on the first grand-staff
+  part, else the first; the first keys played pin it, so adding a part
+  never moves entry; removing it falls back. A two-staff part splits keys
+  at middle C, a one-staff part takes them all, a rest goes on the top
+  staff; a chord with a key out of range is refused whole. Deferred: Undo
+  of a removal restores the choice too; same-named parts look alike in the
+  select; the select stays enabled in Play mode; a browser check that
+  choosing closes the dropdown.
+- Next: real-time MIDI recording with a metronome, its own project
+  (`plans/midi-recording-design.md`, `plans/midi-recording-plan.md`),
+  then PR 12. Until PR 12, everything plays on the first
+  part's instrument.
