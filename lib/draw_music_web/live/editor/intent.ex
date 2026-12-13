@@ -34,7 +34,8 @@ defmodule DrawMusicWeb.Editor.Intent do
       it sounds (every note re-spelled), undoably.
     * `{:palette, changes}`: the palette's new state, only what changed,
       out of `armed`, `row_kind` and `insert?` (see
-      `DrawMusicWeb.Editor.Palette`).
+      `DrawMusicWeb.Editor.Palette`), and the MIDI and recording fields of
+      `DrawMusicWeb.Editor.PaletteState`.
     * `{:mode, :edit | :play}`: switch the editor to that mode.
     * `{:history, :undo | :redo}`: step back or forward through the edits.
     * `{:parts, parts}`: apply the parts dialog's parts to the score
@@ -42,6 +43,10 @@ defmodule DrawMusicWeb.Editor.Intent do
     * `{:keys, keys}`: keys played on a MIDI keyboard
       (`DrawMusicWeb.EditorSupport.KeysPlayed`), entered at the cursor as
       one edit; the cursor moves on after them. Not in Play mode.
+      Ignored while a take is being recorded (`recording?`).
+    * `{:take, take}`: a take recorded in time
+      (`DrawMusicWeb.EditorSupport.Take`), written into the part keys go
+      into (`DrawMusic.Music.Recording`) as one edit. Not in Play mode.
     * `:discard_draft`: drop the unsaved work brought back after a reload,
       and open the page afresh (see `DrawMusicWeb.Editor.RestoredNotice`).
   """

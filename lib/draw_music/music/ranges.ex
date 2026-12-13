@@ -14,6 +14,15 @@ defmodule DrawMusic.Music.Ranges do
     Pitch.playable?(step, alter) and within_instrument?(part_of(parts, note), note)
   end
 
+  @doc "Whether MIDI key `midi` is within `part`'s range (and the piano's)."
+  @spec midi_fits?(Part.t(), integer()) :: boolean()
+  def midi_fits?(%Part{instrument: instrument}, midi) do
+    %InstrumentProfile{lowest_midi: lowest, highest_midi: highest} =
+      Instruments.profile(instrument)
+
+    Pitch.in_range?(midi) and midi in lowest..highest
+  end
+
   @doc "The score's notes outside their part's range, each with its bar's index."
   @spec outside(Score.t()) :: [{non_neg_integer(), Note.t()}]
   def outside(%Score{parts: parts, measures: measures}) do
@@ -31,10 +40,7 @@ defmodule DrawMusic.Music.Ranges do
 
   defp within_instrument?(nil = _part, _note), do: true
 
-  defp within_instrument?(%Part{instrument: instrument}, %Note{step: step, alter: alter}) do
-    %InstrumentProfile{lowest_midi: lowest, highest_midi: highest} =
-      Instruments.profile(instrument)
-
-    Pitch.midi(step, alter) in lowest..highest
+  defp within_instrument?(%Part{} = part, %Note{step: step, alter: alter}) do
+    midi_fits?(part, Pitch.midi(step, alter))
   end
 end

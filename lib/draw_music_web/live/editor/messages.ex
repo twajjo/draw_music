@@ -21,6 +21,7 @@ defmodule DrawMusicWeb.Editor.Messages do
     same_tempo: "A rit. or accel. has to reach a different tempo",
     opening_beat: "The opening tempo is set in Score settings",
     locked_edge: "Locked measures keep their music in, and other music out",
+    nothing_played: "Nothing was played in that take",
     no_parts: "A score keeps at least one part",
     too_many_parts: "A score has at most 16 parts",
     locked_full:

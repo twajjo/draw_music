@@ -27,10 +27,10 @@ defmodule DrawMusicWeb.EditorLive do
   import DrawMusicWeb.PreferencesComponents, only: [preferences_panel: 1]
 
   alias DrawMusic.Accounts
-  alias DrawMusic.Music.{Context, Score, Session}
+  alias DrawMusic.Music.{Context, Recording, Score, Session}
 
   alias DrawMusicWeb.{DetailsDialog, LayoutToggle, PaperToggle}
-  alias DrawMusicWeb.EditorSupport.{Arming, KeyEntry, KeysPlayed, Settings, VersionLookup}
+  alias DrawMusicWeb.EditorSupport.{Arming, KeyEntry, KeysPlayed, Settings, Take, VersionLookup}
 
   alias DrawMusicWeb.Help.Shortcuts
 
@@ -76,7 +76,7 @@ defmodule DrawMusicWeb.EditorLive do
   # Play mode doesn't edit the score, step through its history or arm the
   # palette.
   def handle_info({:editor, intent}, %{assigns: %{editor_mode: :play}} = socket)
-      when is_tuple(intent) and elem(intent, 0) in [:edit, :history, :keys, :palette] do
+      when is_tuple(intent) and elem(intent, 0) in [:edit, :history, :keys, :palette, :take] do
     {:noreply, socket}
   end
 
@@ -119,6 +119,14 @@ defmodule DrawMusicWeb.EditorLive do
   # (Leaving Play mode stops playback: `Editor.Transport` sees the mode.) A
   # range selected for playback shouldn't become an edit target, so entering
   # Edit narrows the selection to its first event; entering Play keeps it.
+  # Keys played while a take records belong to the take, not to step entry.
+  def handle_info(
+        {:editor, {:keys, %KeysPlayed{}}},
+        %{assigns: %{palette: %{recording?: true}}} = socket
+      ) do
+    {:noreply, socket}
+  end
+
   # Keys played on a MIDI keyboard: one edit at the cursor (else the
   # start), as long as the palette's length rule says; the cursor follows.
   # The part they go into is pinned as the menu's choice, so a default
@@ -144,11 +152,36 @@ defmodule DrawMusicWeb.EditorLive do
      |> Edit.edit_and_follow(edit)}
   end
 
+  # A take recorded in time (`DrawMusic.Music.Recording`), into the part
+  # keys go into, pinned as for keys; one edit, the cursor after it. Keys
+  # outside the part's range were left out: the flash says how many.
+  def handle_info({:editor, {:take, %Take{} = take}}, socket) do
+    %{palette: palette, session: session} = socket.assigns
+    part = KeyEntry.entry_part(session.score.parts, palette.midi_part_id)
+
+    recording = %Recording{
+      from_tick: take.from_tick,
+      notes: take.notes,
+      part: part,
+      grid_ticks: Recording.grid_ticks(palette.record_grid)
+    }
+
+    edit = fn score, ctx ->
+      Recording.record(score, ctx, recording)
+    end
+
+    {:noreply,
+     socket
+     |> update(:palette, &PaletteState.change(&1, %{midi_part_id: part.id}))
+     |> Edit.edit_and_follow(edit)
+     |> left_out(Recording.outside(take.notes, part), part)}
+  end
+
   def handle_info({:editor, {:mode, mode}}, socket) when mode in [:edit, :play] do
     {:noreply,
      socket
      |> assign(:editor_mode, mode)
-     |> update(:palette, &PaletteState.change(&1, %{armed: nil}))
+     |> update(:palette, &PaletteState.change(&1, %{armed: nil, recording?: false}))
      |> close_menu()
      |> narrow_selection_for(mode)}
   end
@@ -341,6 +374,17 @@ defmodule DrawMusicWeb.EditorLive do
   defp lay_out_after_join(socket) do
     if connected?(socket), do: send(self(), :lay_out)
     socket
+  end
+
+  # The flash for keys a take left out, outside `part`'s range.
+  defp left_out(socket, 0, _part), do: socket
+
+  defp left_out(socket, 1, part) do
+    put_flash(socket, :info, "1 note outside the #{part.name}'s range was left out")
+  end
+
+  defp left_out(socket, count, part) do
+    put_flash(socket, :info, "#{count} notes outside the #{part.name}'s range were left out")
   end
 
   defp narrow_selection_for(socket, :edit),
