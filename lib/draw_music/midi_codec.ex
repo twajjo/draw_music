@@ -5,8 +5,15 @@ defmodule DrawMusic.MidiCodec do
   scores and MIDI events.
 
   Export writes Format 1 at 960 ticks per quarter: a conductor track (name,
-  credits, tempo, time and key signature) and one track per staff (treble
-  on channel 1, bass on channel 2). The conductor track also carries the
+  credits, tempo, time and key signature) and one track per part, in score
+  order, named after the part, with its GM program and all its notes (both
+  staves of a two-staff part). Parts take channels 1, 2, … skipping 10,
+  General MIDI's drums; with all sixteen parts, the sixteenth shares
+  channel 16 with the fifteenth, so other programs play both on one of
+  their two instruments, and the same pitch held in both ends at the first
+  note-off. Notes with no part, or a part the score doesn't have, go on
+  the first part's track.
+  The conductor track also carries the
   complete version as JSON in a sequencer-specific event (manufacturer id
   0x7D, reserved for non-commercial use), so files made here re-import
   exactly.
@@ -31,14 +38,17 @@ defmodule DrawMusic.MidiCodec do
     Duration,
     Editing,
     KeyDetection,
+    Part,
     Pitch,
     Playback,
     Score,
+    Sound,
     TempoChange,
     Timeline,
     Voicing
   }
 
+  alias DrawMusic.Samples
   alias ExMidi.MidiFile
 
   @ppq Duration.ppq()
@@ -77,6 +87,8 @@ defmodule DrawMusic.MidiCodec do
   @off_rank 1
   @on_rank 2
   @percussion_channel 9
+  # MIDI's channels, 0-based: sixteen, one of them the drums'.
+  @last_channel 15
   # The key is read from this many opening bars (or the whole piece, when
   # they hold too few notes to tell).
   @opening_bars 8
@@ -95,11 +107,7 @@ defmodule DrawMusic.MidiCodec do
     ctx = Context.from_version(version)
     sounds = Playback.sounds(score, ctx)
 
-    tracks = [
-      conductor_track(composition, version),
-      staff_track("Treble", 0, version.instrument, Enum.filter(sounds, &(&1.staff == :treble))),
-      staff_track("Bass", 1, version.instrument, Enum.filter(sounds, &(&1.staff == :bass)))
-    ]
+    tracks = [conductor_track(composition, version) | part_tracks(score, sounds)]
 
     write({:midi_file, @multitrack_format, @ppq, tracks})
   end
@@ -316,6 +324,57 @@ defmodule DrawMusic.MidiCodec do
   defp mode_byte(:minor), do: @minor_mode_byte
   defp mode_byte(:major), do: @major_mode_byte
 
+  # Each part's channel, in score order: 0, 1, … skipping the drums', and
+  # the last shared once all are taken.
+  defp part_channels(count) do
+    channels = Enum.reject(0..@last_channel, &(&1 == @percussion_channel))
+    for index <- 0..(count - 1)//1, do: Enum.at(channels, index, @last_channel)
+  end
+
+  # One part's track: its name, its program, its notes.
+  defp part_track(name, channel, program, sounds) do
+    notes =
+      Enum.flat_map(sounds, fn sound ->
+        [
+          {sound.start, @on_rank, {:on, [channel, sound.midi, @note_on_velocity]}},
+          {sound.start + sound.ticks, @off_rank,
+           {:off, [channel, sound.midi, @note_off_velocity]}}
+        ]
+      end)
+
+    track([
+      {0, @meta_rank, {:seq_name, name}},
+      {0, @meta_rank, {:program, [channel, program]}} | notes
+    ])
+  end
+
+  # A track per part. A note with no part (or one the score doesn't have)
+  # goes on the first part's track; a score with no parts gets one track,
+  # named after its instrument.
+  defp part_tracks(%Score{parts: []} = score, sounds) do
+    program = Score.instrument(score)
+    [part_track(Samples.instrument!(program).name, 0, program, sounds)]
+  end
+
+  defp part_tracks(%Score{parts: [first | _others] = parts}, sounds) do
+    ids = MapSet.new(parts, & &1.id)
+
+    owner = fn %Sound{part_id: id} ->
+      case MapSet.member?(ids, id) do
+        true -> id
+        false -> first.id
+      end
+    end
+
+    by_part = Enum.group_by(sounds, owner)
+
+    parts
+    |> Enum.zip(part_channels(length(parts)))
+    |> Enum.map(fn {%Part{} = part, channel} ->
+      part_track(part.name, channel, part.instrument, Map.get(by_part, part.id, []))
+    end)
+  end
+
   defp payload(composition, version) do
     %Import{
       name: composition.name,
@@ -394,22 +453,6 @@ defmodule DrawMusic.MidiCodec do
       Enum.split_with(notes, fn {key, _start, _ticks} -> key >= Pitch.middle_c() end)
 
     [{:treble, treble}, {:bass, bass}]
-  end
-
-  defp staff_track(name, channel, instrument, sounds) do
-    notes =
-      Enum.flat_map(sounds, fn sound ->
-        [
-          {sound.start, @on_rank, {:on, [channel, sound.midi, @note_on_velocity]}},
-          {sound.start + sound.ticks, @off_rank,
-           {:off, [channel, sound.midi, @note_off_velocity]}}
-        ]
-      end)
-
-    track([
-      {0, @meta_rank, {:seq_name, name}},
-      {0, @meta_rank, {:program, [channel, instrument]}} | notes
-    ])
   end
 
   # The key the music starts in, from its opening bars. The file's own key
