@@ -7,7 +7,7 @@ defmodule DrawMusic.Music.Playback do
   alias DrawMusic.Music.{Context, Note, Pitch, PlaybackEvent, Score, Sound, TempoMap, Timeline}
 
   @doc """
-  The chord a note belongs to, to sound at once: every note on its staff
+  The chord a note belongs to, to sound at once: every note on its part's staff
   that starts with it, each for its own written length, timed from 0.
   Nothing for a rest or an unknown id.
   """
@@ -23,9 +23,11 @@ defmodule DrawMusic.Music.Playback do
       clicked ->
         for entry <- notes,
             entry.start == clicked.start,
+            entry.event.part_id == clicked.event.part_id,
             entry.event.staff == clicked.event.staff do
           event(
             [entry.event.id],
+            entry.event.part_id,
             Note.midi(entry.event),
             entry.start,
             entry.start,
@@ -49,7 +51,7 @@ defmodule DrawMusic.Music.Playback do
     map = TempoMap.new(score, ctx)
 
     for sound <- sounds(score, ctx), sound.start >= from, is_nil(to) or sound.start < to do
-      event(sound.ids, sound.midi, sound.start, from, sound.ticks, map)
+      event(sound.ids, sound.part_id, sound.midi, sound.start, from, sound.ticks, map)
     end
   end
 
@@ -124,6 +126,7 @@ defmodule DrawMusic.Music.Playback do
 
     %Sound{
       ids: ids,
+      part_id: head.event.part_id,
       staff: head.event.staff,
       midi: Note.midi(head.event),
       start: head.start,
@@ -131,9 +134,10 @@ defmodule DrawMusic.Music.Playback do
     }
   end
 
-  defp event(ids, midi, tick, from, ticks, map) do
+  defp event(ids, part_id, midi, tick, from, ticks, map) do
     %PlaybackEvent{
       ids: ids,
+      part_id: part_id,
       midi: midi,
       frequency: Pitch.frequency(midi),
       tick: tick,

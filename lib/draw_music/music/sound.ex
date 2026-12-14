@@ -5,10 +5,11 @@ defmodule DrawMusic.Music.Sound do
   """
 
   @enforce_keys [:ids, :staff, :midi, :start, :ticks]
-  defstruct [:ids, :staff, :midi, :start, :ticks]
+  defstruct [:ids, :part_id, :staff, :midi, :start, :ticks]
 
   @type t :: %__MODULE__{
           ids: [Ecto.UUID.t()],
+          part_id: Ecto.UUID.t() | nil,
           staff: :treble | :bass,
           midi: 21..108,
           start: non_neg_integer(),

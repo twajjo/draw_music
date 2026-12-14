@@ -3,7 +3,36 @@ defmodule DrawMusic.Music.PlaybackTest do
 
   import DrawMusic.MusicHelpers
 
-  alias DrawMusic.Music.{Context, Editing, Playback, Score, Timeline}
+  alias DrawMusic.Music.{Context, Editing, Part, Playback, Score, Timeline}
+
+  describe "parts" do
+    setup do
+      ctx = %Context{}
+      flute = Part.new(73)
+      piano = Part.grand(0)
+      score = %{Score.new(1) | parts: [flute, piano]}
+
+      on = fn part ->
+        %{staff: :treble, offset: 0, value: :quarter, part_id: part.id}
+      end
+
+      {score, flute_note} = note!(score, ctx, 0, "C5", on.(flute))
+      {score, _piano_note} = note!(score, ctx, 0, "E4", on.(piano))
+      %{ctx: ctx, score: score, flute: flute, piano: piano, flute_note: flute_note}
+    end
+
+    test "each sound names its note's part", %{ctx: ctx, score: score} = setup do
+      parts = for event <- Playback.events(score, ctx), into: %{}, do: {event.midi, event.part_id}
+
+      assert parts == %{72 => setup.flute.id, 64 => setup.piano.id}
+    end
+
+    test "a clicked note sounds its own part's chord, with that part",
+         %{ctx: ctx, score: score} = setup do
+      assert [%{midi: 72, part_id: part_id}] = Playback.chord_at(score, ctx, setup.flute_note)
+      assert part_id == setup.flute.id
+    end
+  end
 
   describe "chord_at/3" do
     setup do
