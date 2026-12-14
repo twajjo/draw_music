@@ -393,11 +393,10 @@ Each PR keeps a one-part grand score working exactly as today.
   plan `plans/midi-export-parts-plan.md`. One track per part, named after
   it, with its program, on channels 1, 2, … skipping 10; both staves of a
   two-staff part on its one track. A sixteenth part shares channel 16.
-- Found meanwhile: placing a note refuses the same pitch at the same time
-  in another part (`Editing.Place`'s duplicate check compares the staff
-  kind, not the part), so unisons across parts can't be written.
-- Next: the cross-part unison fix (its own small PR), then PR 14 (MIDI
-  import, a track per part). For files that lost our embedded JSON (a DAW
+- **Unisons across parts (fixed):** placing a note refused the same pitch
+  at the same time in another part (`Editing.Place`'s duplicate check
+  compared the staff kind, not the part's staff).
+- Next: PR 14 (MIDI import, a track per part). For files that lost our embedded JSON (a DAW
   re-saved them), PR 14 must split a two-staff part's track by register:
   since PR 13 a piano is one track, so the old "first two tracks are treble
   and bass" fallback puts a flute and piano file's flute on treble and the

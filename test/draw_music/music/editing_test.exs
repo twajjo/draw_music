@@ -3,7 +3,7 @@ defmodule DrawMusic.Music.EditingTest do
 
   import DrawMusic.MusicHelpers
 
-  alias DrawMusic.Music.{Chords, Context, Editing, Score, TempoChange, Transpose}
+  alias DrawMusic.Music.{Chords, Context, Editing, Part, Score, TempoChange, Transpose}
 
   @ctx %Context{}
 
@@ -42,6 +42,28 @@ defmodule DrawMusic.Music.EditingTest do
 
       assert place(score, 0, "C4", %{offset: 0, value: :half}) == {:error, :duplicate}
       assert {:ok, _score, _id} = place(score, 0, "C4", %{offset: 0, value: :quarter})
+    end
+
+    test "another part may play the same pitch at the same time (a unison)" do
+      flute = Part.new(73)
+      oboe = Part.new(68)
+      score = %{Score.new() | parts: [flute, oboe]}
+
+      on = fn part ->
+        %{staff: :treble, offset: 0, value: :half, part_id: part.id}
+      end
+
+      {score, _id} = note!(score, @ctx, 0, "C5", on.(flute))
+
+      assert {:ok, unison, _id} =
+               Editing.place_note(score, @ctx, 0, placement("C5", on.(oboe)))
+
+      assert Enum.map(notes(unison), &elem(&1, 2)) == ["C5", "C5"]
+      parts = for measure <- unison.measures, note <- measure.notes, do: note.part_id
+      assert Enum.sort(parts) == Enum.sort([flute.id, oboe.id])
+
+      assert Editing.place_note(unison, @ctx, 0, placement("C5", on.(oboe))) ==
+               {:error, :duplicate}
     end
 
     test "in one voice, same start and length make a chord, but not on the same step" do

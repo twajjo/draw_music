@@ -108,15 +108,16 @@ defmodule DrawMusic.Music.Editing.Place do
     Note.from(placement, id: Ecto.UUID.generate(), voice: voice, step: step, alter: alter)
   end
 
-  # The same pitch, start and length already on the staff, in any voice, is
-  # a duplicate: placing it again in another voice would only double it.
-  # (Two voices may share a pitch with different lengths.)
+  # The same pitch, start and length already on the staff (of the same
+  # part), in any voice, is a duplicate: placing it again in another voice
+  # would only double it. (Two voices may share a pitch with different
+  # lengths; another part may play it too, a unison.)
   defp not_already_there(score, ctx, index, [first | _] = events, cross?) do
     with {:ok, start} <- locate(score, ctx, index, first, cross?) do
       taken =
-        for %{kind: :note, start: ^start, ticks: ticks, event: %{staff: staff, step: step}} <-
+        for %{kind: :note, start: ^start, ticks: ticks, event: %{step: step} = event} <-
               Timeline.flatten(score, ctx),
-            staff == first.staff,
+            Staves.of_event(event) == Staves.of_event(first),
             into: MapSet.new(),
             do: {step, ticks}
 
