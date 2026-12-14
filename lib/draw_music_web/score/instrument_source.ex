@@ -1,9 +1,9 @@
 defmodule DrawMusicWeb.Score.InstrumentSource do
   @moduledoc """
-  Where the editor's browser hook loads a program's sound from (the
-  `data-instrument` attribute): the Splendid Grand Piano set, a MusyngKite
-  soundfont, or nothing installed, in which case it plays its built-in
-  synth.
+  Where the editor's browser hook loads a program's sound from (each entry
+  of the `DrawMusicWeb.Score.PartSounds` table): the Splendid Grand Piano
+  set, a MusyngKite soundfont, or nothing installed, in which case it
+  plays its built-in synth.
   """
 
   alias DrawMusic.Samples
