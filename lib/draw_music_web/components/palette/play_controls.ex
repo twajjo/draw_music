@@ -2,8 +2,8 @@ defmodule DrawMusicWeb.Palette.PlayControls do
   @moduledoc """
   The palette's two rows in Play mode: the transport (rewind, skip back
   and forward by a line of music or a measure, stop, play/pause, skip to
-  the end, loop), then the instrument to listen with, and the measures to
-  play.
+  the end, loop), then the instrument to hear all parts as, and the
+  measures to play.
   """
 
   use Phoenix.Component
@@ -18,7 +18,7 @@ defmodule DrawMusicWeb.Palette.PlayControls do
   attr :loop?, :boolean, default: false
   attr :lines?, :boolean, default: true, doc: "whether the score has lines of music to skip by"
   attr :instrument_name, :string, default: "the instrument", doc: "named while it loads"
-  attr :playback_instrument, :integer, default: 0, doc: "GM program playback uses"
+  attr :hear_as, :integer, default: nil, doc: "GM program every part plays on; nil: each its own"
   attr :instrument_options, :list, default: [], doc: "grouped select options (LibraryComponents)"
   attr :range, PlayRange, default: nil, doc: "the bounds being played (none: no measure lists)"
   attr :target, :any, default: nil, doc: "the component the controls' events go to"
@@ -37,7 +37,7 @@ defmodule DrawMusicWeb.Palette.PlayControls do
            up with the strip's and the score's. --%>
       <div class="col-start-1 row-start-2 flex min-w-0 flex-nowrap items-center justify-between gap-3">
         <.instrument_picker
-          playback_instrument={@playback_instrument}
+          hear_as={@hear_as}
           instrument_options={@instrument_options}
           target={@target}
         />
@@ -76,10 +76,11 @@ defmodule DrawMusicWeb.Palette.PlayControls do
     """
   end
 
-  attr :playback_instrument, :integer, required: true
+  attr :hear_as, :integer, required: true
   attr :instrument_options, :list, required: true
   attr :target, :any, required: true
-  # The instrument to listen with; the parts keep their own.
+  # Hear all parts as: each part's own instrument, or one for every part,
+  # to listen with; the parts keep their own.
   defp instrument_picker(assigns) do
     ~H"""
     <%!-- The picker gives way first when the row is short of room, so the
@@ -95,9 +96,9 @@ defmodule DrawMusicWeb.Palette.PlayControls do
           id="playback-instrument"
           type="select"
           name="instrument"
-          value={@playback_instrument}
-          options={@instrument_options}
-          aria-label="Playback instrument"
+          value={@hear_as || "parts"}
+          options={[{"Each part's own", "parts"} | @instrument_options]}
+          aria-label="Hear all parts as"
           class="select select-sm w-full"
         />
       </form>

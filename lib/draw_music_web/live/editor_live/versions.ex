@@ -50,9 +50,9 @@ defmodule DrawMusicWeb.EditorLive.Versions do
     end
   end
 
-  # The score with `parts` (`Editing.apply_parts/3`), undoably; the version
-  # plays on the first part's instrument (`Score.instrument/1`). A refusal
-  # is flashed.
+  # The score with `parts` (`Editing.apply_parts/3`), undoably; each part
+  # then plays on its own instrument (`DrawMusicWeb.Score.PartSounds`). A
+  # refusal is flashed.
   defp change_parts(socket, parts) do
     case Edit.apply_edit(socket, &Editing.apply_parts(&1, &2, parts)) do
       {:ok, socket, _extra} ->

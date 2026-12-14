@@ -6,10 +6,16 @@ defmodule DrawMusicWeb.Editor.Transport do
   of `audio.js`).
 
   It owns the playback state (idle, loading, playing, paused, rewound),
-  Loop, the playback instrument, the bounds Play plays and the play cursor.
-  It stays mounted in Edit mode, with nothing shown, so Loop and the
-  playback instrument last until the editor is closed, and the drag tones
-  sound on that instrument.
+  Loop, "Hear all parts as", the bounds Play plays and the play cursor.
+  It stays mounted in Edit mode, with nothing shown, so Loop and "Hear all
+  parts as" last until the editor is closed, and the drag tones sound on
+  the parts' instruments, which the hook loads.
+
+  ## Instruments
+  Each part plays on its own instrument. "Hear all parts as" (Play mode's
+  menu, for listening only, never saved) plays every part on one
+  instrument instead. The browser gets the table of which instrument each
+  part plays on (`DrawMusicWeb.Score.PartSounds`, `data-instruments`).
 
   ## Bounds and cursor
   The bounds (`DrawMusic.Music.PlayRange`) are the part of the piece Play,
@@ -26,8 +32,8 @@ defmodule DrawMusicWeb.Editor.Transport do
     * Edit mode: stop;
     * a new selection while paused or rewound: stop, so Play starts the
       new bounds instead of resuming the old ones;
-    * a new instrument for the first part: playback uses it from the
-      next Play.
+    * a part's new instrument: playback uses it from the next Play (a new
+      score stops playback anyway).
 
   ## Inputs
     * `:id`: the component's id (required by LiveView).
@@ -35,8 +41,6 @@ defmodule DrawMusicWeb.Editor.Transport do
     * `:selection`: the selected ids (a `MapSet`), which set the bounds.
     * `:engraved`: the laid-out score, for where measures and lines start.
     * `:editor_mode`: `:edit` or `:play`.
-    * `:instrument`: the instrument playback starts on, the first part's
-      (a GM program); each part plays its own from PR 12.
     * `:lines?`: whether the layout has lines of music to skip by.
 
   ## Intents
@@ -52,9 +56,10 @@ defmodule DrawMusicWeb.Editor.Transport do
 
   alias DrawMusic.Engraving.Engraved
   alias DrawMusic.Music.{Playback, PlayRange, Session, TempoMap}
+  alias DrawMusic.Samples
   alias DrawMusicWeb.Editor.Intent
   alias DrawMusicWeb.LibraryComponents
-  alias DrawMusicWeb.Score.{InstrumentSource, PlaybackPayload}
+  alias DrawMusicWeb.Score.{PartSounds, PlaybackPayload}
 
   # The controls' events; Edit mode (the controls gone, their keys off)
   # ignores a stray one. The hook's reports (`playback_state`,
@@ -95,6 +100,10 @@ defmodule DrawMusicWeb.Editor.Transport do
     {:noreply, assign(socket, playback: :idle, cursor: nil)}
   end
 
+  def handle_event("playback_state", %{"state" => "fallback", "program" => program}, socket) do
+    {:noreply, playback_state(socket, "fallback", program)}
+  end
+
   def handle_event("playback_state", %{"state" => state}, socket) when is_binary(state) do
     {:noreply, playback_state(socket, state)}
   end
@@ -127,17 +136,18 @@ defmodule DrawMusicWeb.Editor.Transport do
     end
   end
 
-  # The playback instrument is for listening only; it starts as the
-  # version's and lasts until the editor is closed.
+  # "Hear all parts as" is for listening only: "parts" (each part's own),
+  # or a GM program for every part. It lasts until the editor is closed.
   def handle_event("set_playback_instrument", %{"instrument" => value}, socket) do
-    case Integer.parse(to_string(value)) do
-      {program, ""} when program in 0..127 ->
+    case parse_hear_as(value) do
+      {:ok, hear_as} ->
         {:noreply,
          socket
          |> stop_playback()
-         |> assign_playback_instrument(program)}
+         |> assign(:hear_as, hear_as)
+         |> assign_sounds()}
 
-      _invalid ->
+      :error ->
         {:noreply, socket}
     end
   end
@@ -209,8 +219,8 @@ defmodule DrawMusicWeb.Editor.Transport do
      assign(socket,
        playback: :idle,
        loop?: false,
-       playback_instrument: nil,
-       instrument_source: nil,
+       hear_as: nil,
+       sounds: nil,
        instrument_options: LibraryComponents.instrument_options(),
        lines?: true,
        measures: nil,
@@ -231,7 +241,7 @@ defmodule DrawMusicWeb.Editor.Transport do
       phx-hook=".Transport"
       phx-target={@myself}
       data-mode={@editor_mode}
-      data-instrument={Jason.encode!(@instrument_source)}
+      data-instruments={Jason.encode!(@sounds)}
       data-play-start={@range && PlayRange.start(@range, @cursor)}
     >
       <.play_controls
@@ -239,17 +249,17 @@ defmodule DrawMusicWeb.Editor.Transport do
         playback={@playback}
         loop?={@loop?}
         lines?={@lines?}
-        instrument_name={@instrument_source.name}
-        playback_instrument={@playback_instrument}
+        instrument_name={@sounds.default.name}
+        hear_as={@hear_as}
         instrument_options={@instrument_options}
         range={@range}
         target={@myself}
       />
       <script :type={Phoenix.LiveView.ColocatedHook} name=".Transport">
         // Playback in the browser: the server's play events on the shared
-        // audio engine, the play keys (Play mode), and the instrument
-        // (data-instrument), loaded in both modes since the score's drag
-        // tones use it too. Window events tell the score where to draw the
+        // audio engine, the play keys (Play mode), and the parts' instruments
+        // (data-instruments), loaded in both modes since the score's drag
+        // tones use them too. Window events tell the score where to draw the
         // playhead: "score:playhead" ({tick, jump}; tick null once it stops)
         // while playing, "score:play-start" ({tick}: data-play-start, null in
         // Edit mode) where it waits before playing. The editor opens in Edit
@@ -265,8 +275,10 @@ defmodule DrawMusicWeb.Editor.Transport do
           mounted() {
             this.audio = sharedAudio()
             this.audio.listen({
-              onState: (state) => {
-                this.send("playback_state", {state})
+              onState: (state, source) => {
+                // A fallback names its instrument, for the notice.
+                const program = state === "fallback" && source ? source.program : undefined
+                this.send("playback_state", {state, program})
               },
               onEnded: () => {
                 this.send("playback_ended")
@@ -275,7 +287,7 @@ defmodule DrawMusicWeb.Editor.Transport do
                 this.announce(seconds)
               }
             })
-            this.loadInstrument()
+            this.loadInstruments()
             this.announceStart()
 
             this.handleEvent("play", ({events, span, loop, anchors, at}) => {
@@ -310,7 +322,7 @@ defmodule DrawMusicWeb.Editor.Transport do
             window.addEventListener("keydown", this.onFirstGesture)
           },
           updated() {
-            this.loadInstrument()
+            this.loadInstruments()
             this.announceStart()
           },
           destroyed() {
@@ -319,8 +331,8 @@ defmodule DrawMusicWeb.Editor.Transport do
             window.removeEventListener("keydown", this.onFirstGesture)
             releaseSharedAudio()
           },
-          loadInstrument() {
-            this.audio.load(JSON.parse(this.el.dataset.instrument))
+          loadInstruments() {
+            this.audio.load(JSON.parse(this.el.dataset.instruments))
           },
           // Pausing and stopping happen here at once, not after the round
           // trip; the server, told by the same key or click, then updates the
@@ -390,19 +402,8 @@ defmodule DrawMusicWeb.Editor.Transport do
      |> stop_if(stale?)
      |> drop_paused(reselected?)
      |> reset_cursor(stale? or reselected?)
-     |> follow_first_part_instrument(old)
+     |> assign_sounds()
      |> assign_range()}
-  end
-
-  defp assign_playback_instrument(%{assigns: %{playback_instrument: program}} = socket, program) do
-    socket
-  end
-
-  defp assign_playback_instrument(socket, program) do
-    assign(socket,
-      playback_instrument: program,
-      instrument_source: InstrumentSource.for_program(program)
-    )
   end
 
   # The bounds, worked out in Play mode only (the controls and the playhead
@@ -412,6 +413,17 @@ defmodule DrawMusicWeb.Editor.Transport do
   end
 
   defp assign_range(socket), do: assign(socket, :range, nil)
+
+  # The parts' instruments, worked out again only when the parts or "Hear
+  # all parts as" change: each source looks at what is installed.
+  defp assign_sounds(%{assigns: %{score: score, hear_as: hear_as}} = socket) do
+    key = {score.parts, hear_as}
+
+    case socket.assigns do
+      %{sounds_key: ^key} -> socket
+      _changed -> assign(socket, sounds: PartSounds.for_score(score, hear_as), sounds_key: key)
+    end
+  end
 
   defp choose_measures(socket, first, last) do
     %{score: score, ctx: ctx} = socket.assigns
@@ -433,24 +445,22 @@ defmodule DrawMusicWeb.Editor.Transport do
 
   defp drop_paused(socket, _reselected?), do: socket
 
-  # A new instrument for the first part (from the parts dialog, or Undo)
-  # is also what playback uses next; so is the first one.
-  defp follow_first_part_instrument(%{assigns: %{instrument: program}} = socket, %{
-         instrument: program
-       }) do
-    socket
-  end
-
-  defp follow_first_part_instrument(socket, _old) do
-    assign_playback_instrument(socket, socket.assigns.instrument)
-  end
-
   defp loaded(%{assigns: %{playback: :loading}} = socket), do: assign(socket, :playback, :idle)
   defp loaded(socket), do: socket
 
   defp nothing_to_play(socket) do
     Intent.notify({:flash, :error, "Nothing to play here."})
     socket
+  end
+
+  # "parts": each part's own; a GM program: every part on it.
+  defp parse_hear_as("parts"), do: {:ok, nil}
+
+  defp parse_hear_as(value) do
+    case Integer.parse(to_string(value)) do
+      {program, ""} when program in 0..127 -> {:ok, program}
+      _invalid -> :error
+    end
   end
 
   defp parse_measure(value) do
@@ -493,13 +503,16 @@ defmodule DrawMusicWeb.Editor.Transport do
   defp playback_state(socket, "idle"), do: assign(socket, :playback, :idle)
   defp playback_state(socket, "ready"), do: loaded(socket)
 
-  defp playback_state(socket, "fallback") do
-    name = socket.assigns.instrument_source.name
+  defp playback_state(socket, _unknown), do: socket
+
+  # A source that fell back to the synth, named by its GM program.
+  defp playback_state(socket, "fallback", program) when program in 0..127 do
+    name = Samples.instrument!(program).name
     Intent.notify({:flash, :info, "#{name} isn't available; playing with the built-in synth."})
     loaded(socket)
   end
 
-  defp playback_state(socket, _unknown), do: socket
+  defp playback_state(socket, _state, _program), do: socket
 
   # The chosen measures while they are still what is selected; otherwise
   # the selection's span (the whole piece with nothing selected).

@@ -101,12 +101,12 @@ defmodule DrawMusicWeb.EditorPartsTest do
     choose(view, ctx.piano.id, "instrument", "6")
     view |> element("#parts-form") |> render_submit()
     assert has_element?(view, "#version-arrangement", "For Harpsichord")
-    assert has_element?(view, ~s(#transport[data-instrument*='"program":6']))
+    assert has_element?(view, ~s(#transport[data-instruments*='"program":6']))
 
     view |> element("#palette-undo") |> render_click()
 
     assert has_element?(view, "#version-arrangement", "For Acoustic Grand Piano")
-    assert has_element?(view, ~s(#transport[data-instrument*='"program":0']))
+    assert has_element?(view, ~s(#transport[data-instruments*='"program":0']))
   end
 
   # A stored version with `parts` (and `notes` in its first bar), opened

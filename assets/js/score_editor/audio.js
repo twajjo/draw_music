@@ -1,18 +1,19 @@
-// The editor's audio engine (one, `sharedAudio()`): loads the playback
-// instrument (smplr, from the server's /samples) and plays the timed events
-// Editor.Transport sends; the score's hook sounds its drag tones on it.
+// The editor's audio engine (one, `sharedAudio()`): plays the timed events
+// Editor.Transport sends, each on its part's instrument (players.js), and
+// the score's drag tones, the MIDI keys and the recorder's click.
 // Pause, resume, rewind and loop happen here, on the audio clock. Notes
 // light up (`.playing`) while they sound.
 //
-// Notes are handed to the player only a short way ahead (LOOKAHEAD), from
-// the animation-frame tick, so pausing or stopping only has to silence the
-// few notes already handed over; nothing is left queued to sound later.
+// Notes are handed to their players only a short way ahead (LOOKAHEAD),
+// from the animation-frame tick, so pausing or stopping only has to
+// silence the few notes already handed over; nothing is left queued to
+// sound later.
 //
-// Instrument sources come from data-instrument (DrawMusicWeb.InstrumentSource):
-// {kind: "splendid" | "soundfont" | "synth", url, name, program}.
+// There is one AudioContext, and Tone.js runs on it too, so every
+// instrument, the synth and the click keep the same time.
 
 import * as Tone from "tone"
-import {Scheduler, Soundfont, SplendidGrandPiano} from "smplr"
+import {Players} from "@/js/score_editor/players"
 
 // Scheduling starts this far ahead of "now" (seconds), so the first note isn't clipped.
 const LEAD_IN = 0.05
@@ -21,23 +22,9 @@ const LEAD_IN = 0.05
 // busy (a long score keeps it so) can't make them late. Pausing still
 // silences everything handed over.
 const LOOKAHEAD = 1.5
-// smplr queues notes further ahead than its own lookahead (200 ms by
-// default) and hands them to the audio thread from a timer on the page's
-// thread; a busy page then makes them late. A longer lookahead passes ours
-// straight through.
-const SMPLR_LOOKAHEAD_MS = 2000
 // Notes are handed over from a timer as well as on each frame: frames stop
 // while the tab is hidden, and stall while the page is busy.
 const SCHEDULE_EVERY_MS = 100
-
-// A sawtooth has the overtones small speakers need to make bass notes heard
-// (a triangle's low notes are mostly fundamental, which they can't play).
-const SYNTH_OPTIONS = {
-  oscillator: {type: "sawtooth"},
-  envelope: {attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.4},
-}
-// The sawtooth is much louder than the triangle was (decibels).
-const SYNTH_VOLUME = -12
 
 // A metronome click: a short tone, higher on a bar's first beat.
 const CLICK_HZ = 1047
@@ -47,66 +34,13 @@ const CLICK_GAIN = 0.4
 // An exponential fade can't reach zero.
 const SILENT_GAIN = 0.0001
 
-function newSynth() {
-  const synth = new Tone.PolySynth(Tone.Synth, SYNTH_OPTIONS).toDestination()
-  synth.volume.value = SYNTH_VOLUME
-  return synth
-}
-
-// The built-in fallback: a Tone.js synth. Stopping disposes it (that also
-// cancels attacks it has scheduled) and starts a fresh one.
-function synthPlayer() {
-  let synth = newSynth()
-
-  return {
-    now: () => Tone.getContext().currentTime,
-    unlock: () => Tone.start(),
-    start: (midi, time, duration) => synth.triggerAttackRelease(Tone.Frequency(midi, "midi").toFrequency(), duration, time),
-    stop: () => {
-      synth.dispose()
-      synth = newSynth()
-    },
-    dispose: () => synth.dispose(),
-  }
-}
-
-// A smplr instrument. Each started note's stop function cancels it whether
-// it is sounding or still waiting in smplr's own scheduler.
-function smplrPlayer(context, instrument) {
-  let stops = []
-
-  return {
-    now: () => context.currentTime,
-    unlock: () => context.resume(),
-    start: (midi, time, duration) => stops.push(instrument.start({note: midi, time, duration})),
-    stop: () => {
-      stops.forEach((stopNote) => stopNote())
-      stops = []
-    },
-    dispose: () => instrument.dispose(),
-  }
-}
-
-const scheduler = (context) => new Scheduler(context, {lookaheadMs: SMPLR_LOOKAHEAD_MS})
-
-async function loadSmplr(context, source) {
-  const instrument =
-    source.kind === "splendid"
-      ? new SplendidGrandPiano(context, {baseUrl: source.url, scheduler: scheduler(context)})
-      : new Soundfont(context, {instrumentUrl: source.url, scheduler: scheduler(context)})
-  await instrument.ready
-  return smplrPlayer(context, instrument)
-}
-
-const sameSource = (a, b) => a && b && a.kind === b.kind && a.url === b.url && a.program === b.program
-
 // Until someone listens, the engine's reports go nowhere.
 const ignore = () => {
   return undefined
 }
 
-// The editor's one engine, shared by the transport (playback, audition) and
-// the score (drag tones), so both sound on the playback instrument.
+// The editor's one engine, shared by the transport (playback, audition),
+// the score (drag tones), the MIDI menu and the recorder.
 let shared = null
 
 export function sharedAudio() {
@@ -122,11 +56,16 @@ export function releaseSharedAudio() {
 
 export class Audio {
   constructor() {
+    // Made now, suspended until `unlock()`; Tone's synths use it too.
+    this.context = new AudioContext()
+    Tone.setContext(this.context)
+    // Tone's wrapper of the context, with its own worker clock: disposed
+    // with the engine.
+    this.tone = Tone.getContext()
+    this.players = new Players()
+    // Each part's player for the Play under way (`spanPlayer`).
+    this.spanPlayers = new Map()
     this.listen({})
-    this.context = null
-    this.source = null
-    this.loaded = null // the player for `source`, once ready
-    this.active = null // the player sounding the current span
     this.events = []
     this.loop = false
     this.state = "idle"
@@ -142,46 +81,23 @@ export class Audio {
     this.onState = onState
     this.onEnded = onEnded
     this.onTick = onTick
+    this.players.listen((state, source) => this.onState(state, source))
   }
 
   // Browsers only allow audio after a user gesture: the hook calls this on
-  // the first pointer press, so both clocks are running before Play.
+  // the first pointer press, so the clock is running before Play.
   async unlock() {
-    this.context = this.context || new AudioContext()
     await Promise.all([Tone.start(), this.context.resume()])
   }
 
-  // Loads `source` unless it is already the current one. A span already
-  // playing keeps its player; the new one is used from the next Play.
-  async load(source) {
-    if (sameSource(this.source, source)) return
-    this.source = source
-    this.loaded = null
-
-    if (source.kind === "synth") {
-      this.loaded = synthPlayer()
-      return this.onState("fallback", source)
-    }
-
-    this.onState("loading", source)
-    this.context = this.context || new AudioContext()
-
-    try {
-      const player = await loadSmplr(this.context, source)
-      if (this.source !== source) return
-      this.loaded = player
-      this.onState("ready", source)
-    } catch (_error) {
-      if (this.source !== source) return
-      this.loaded = synthPlayer()
-      this.onState("fallback", source)
-    }
+  now() {
+    return this.context.currentTime
   }
 
-  // The player for a new span: the loaded instrument, or the synth meanwhile.
-  nextPlayer() {
-    if (!this.loaded) this.loaded = synthPlayer()
-    return this.loaded
+  // Loads the parts' instruments (DrawMusicWeb.Score.PartSounds). A span
+  // already playing goes on; a new instrument sounds from the next Play.
+  load(table) {
+    this.players.load(this.context, table, this.state === "idle")
   }
 
   // `span` is the span's length in seconds (rests included), so a loop
@@ -189,21 +105,21 @@ export class Audio {
   // round the whole span.
   async play(events, span, loop, at = 0) {
     this.stop()
+    this.spanPlayers = new Map()
     const generation = ++this.generation
     this.events = [...events].sort((a, b) => a.start - b.start)
     this.span = span
     this.loop = loop
-    const player = this.nextPlayer()
-    await player.unlock()
+    await this.unlock()
     if (generation !== this.generation) return
-    this.startSpan(player, at)
+    this.startSpan(at)
   }
 
   // `quiet`: the page paused it at once, and the server, told by the same
   // key or click, already knows; reporting it too would race that.
   pause(quiet = false) {
     if (this.state !== "playing") return
-    this.elapsed = this.active.now() - this.t0
+    this.elapsed = this.now() - this.t0
     this.silence()
     this.setState("paused", quiet)
   }
@@ -211,16 +127,15 @@ export class Audio {
   async resume() {
     if (this.state !== "paused") return
     const generation = ++this.generation
-    const player = this.nextPlayer()
-    await player.unlock()
+    await this.unlock()
     if (generation !== this.generation) return
-    this.startSpan(player, this.elapsed)
+    this.startSpan(this.elapsed)
   }
 
   rewind() {
     if (this.state === "playing") {
       this.silence()
-      return this.startSpan(this.nextPlayer(), 0)
+      return this.startSpan(0)
     }
     this.elapsed = 0
     if (this.state === "paused") this.onTick(0)
@@ -228,7 +143,7 @@ export class Audio {
 
   // Seconds into the span: where it is playing, or where it's paused.
   position() {
-    if (this.state === "playing") return Math.max(0, this.active.now() - this.t0)
+    if (this.state === "playing") return Math.max(0, this.now() - this.t0)
     return this.elapsed || 0
   }
 
@@ -237,7 +152,7 @@ export class Audio {
   seek(at) {
     if (this.state === "playing") {
       this.silence()
-      return this.startSpan(this.active, at)
+      return this.startSpan(at)
     }
     if (this.state !== "paused") return
     this.elapsed = at
@@ -254,29 +169,31 @@ export class Audio {
     this.events = []
     this.elapsed = 0
     if (this.state !== "idle") this.setState("idle", quiet)
+    this.players.prune()
     this.onTick(null)
   }
 
-  // Sounds a chord at once, with no highlighting or state change.
+  // Sounds a chord at once, each note on its part's instrument, with no
+  // highlighting or state change.
   async audition(events) {
-    const player = this.nextPlayer()
-    await player.unlock()
-    const at = player.now() + LEAD_IN
-    for (const ev of events) player.start(ev.midi, at + ev.start, ev.duration)
+    await this.unlock()
+    const at = this.now() + LEAD_IN
+    for (const ev of events) this.players.playerFor(ev.part_id).start(ev.midi, at + ev.start, ev.duration)
   }
 
-  // A short tone (or chord) while placing or dragging, on the loaded
-  // instrument; it doesn't touch playback.
-  async preview(midis, duration) {
-    const player = this.nextPlayer()
-    await player.unlock()
-    const at = player.now()
+  // A short tone (or chord) while placing or dragging, or a MIDI key, on
+  // `partId`'s instrument (the first part's without one); it doesn't touch
+  // playback.
+  async preview(midis, duration, partId = null) {
+    await this.unlock()
+    const player = this.players.playerFor(partId)
+    const at = this.now()
     for (const midi of midis) player.start(midi, at, duration)
   }
 
   // A metronome click at `atContextSeconds` (on the audio clock; see
-  // `contextTimeAt`), on its own oscillator, apart from the instrument.
-  // Gives the oscillator, so a stopped take can cut it off. Needs `unlock()`.
+  // `contextTimeAt`), on its own oscillator, apart from the instruments.
+  // Gives the oscillator, so a stopped take can cut it off.
   click(atContextSeconds, accent) {
     const context = this.context
     const oscillator = context.createOscillator()
@@ -306,15 +223,13 @@ export class Audio {
   // How long a sound takes from the audio clock to the speakers (ms).
   outputLatencyMs() {
     const context = this.context
-    if (!context) return 0
     return (context.outputLatency || context.baseLatency || 0) * 1000
   }
 
-  // Starts (or restarts) the span `from` seconds in on `player`. A note
-  // already under way at `from` sounds for what is left of it.
-  startSpan(player, from) {
-    this.active = player
-    this.t0 = player.now() + LEAD_IN - from
+  // Starts (or restarts) the span `from` seconds in. A note already under
+  // way at `from` sounds for what is left of it.
+  startSpan(from) {
+    this.t0 = this.now() + LEAD_IN - from
     this.next = this.events.findIndex((ev) => ev.start + ev.duration > from)
     if (this.next === -1) this.next = this.events.length
     this.from = from
@@ -324,11 +239,12 @@ export class Audio {
     this.tick()
   }
 
-  // Hands over the notes due within LOOKAHEAD, and at the end of the span
-  // loops or stops. Runs on a timer and on each frame. Gives how far into
-  // the span playback is, or null once it has ended.
+  // Hands over the notes due within LOOKAHEAD, each to its part's player,
+  // and at the end of the span loops or stops. Runs on a timer and on each
+  // frame. Gives how far into the span playback is, or null once it has
+  // ended.
   schedule() {
-    const at = this.active.now() - this.t0
+    const at = this.now() - this.t0
 
     if (at >= this.span && this.loop) {
       // The next time round starts exactly a span later, with no gap.
@@ -348,11 +264,19 @@ export class Audio {
     while (this.next < this.events.length && this.events[this.next].start < at + LOOKAHEAD) {
       const ev = this.events[this.next++]
       const start = Math.max(ev.start, this.from)
-      this.active.start(ev.midi, this.t0 + start, ev.start + ev.duration - start)
+      this.spanPlayer(ev.part_id).start(ev.midi, this.t0 + start, ev.start + ev.duration - start)
       const elements = ev.ids.map((id) => document.getElementById(`note-${id}`)).filter(Boolean)
       this.lit.push({ev, elements, on: false})
     }
     return at
+  }
+
+  // A part keeps one player for the whole Play, pause and loop included,
+  // the one it had at its first note: if its instrument was still loading
+  // then, it stays on the synth until the next Play.
+  spanPlayer(partId) {
+    if (!this.spanPlayers.has(partId)) this.spanPlayers.set(partId, this.players.playerFor(partId))
+    return this.spanPlayers.get(partId)
   }
 
   // Each frame: schedule, light the notes sounding and move the playhead.
@@ -380,7 +304,7 @@ export class Audio {
     this.frame = null
     clearInterval(this.timer)
     this.timer = null
-    if (this.active) this.active.stop()
+    this.players.stop()
     this.unlight()
   }
 
@@ -392,12 +316,13 @@ export class Audio {
   // Leaving the editor: stop, and free the audio objects.
   destroy() {
     this.silence()
-    for (const player of new Set([this.active, this.loaded])) if (player) player.dispose()
-    if (this.context) this.context.close()
+    this.players.dispose()
+    // Stops Tone's clock and closes the AudioContext.
+    this.tone.dispose()
   }
 
   setState(state, quiet = false) {
     this.state = state
-    if (!quiet) this.onState(state, this.source)
+    if (!quiet) this.onState(state, null)
   }
 }

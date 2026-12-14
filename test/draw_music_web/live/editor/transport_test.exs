@@ -4,7 +4,7 @@ defmodule DrawMusicWeb.Editor.TransportTest do
   import Phoenix.LiveViewTest
 
   alias DrawMusic.Engraving.Layout
-  alias DrawMusic.Music.{Context, Note, Score, Session}
+  alias DrawMusic.Music.{Context, Note, Part, Score, Session}
   alias DrawMusicWeb.ComponentHostLive
   alias DrawMusicWeb.Editor.Transport
 
@@ -26,7 +26,6 @@ defmodule DrawMusicWeb.Editor.TransportTest do
       selection: MapSet.new(),
       engraved: Layout.layout(score, ctx),
       editor_mode: :play,
-      instrument: 0,
       lines?: true
     }
 
@@ -170,22 +169,62 @@ defmodule DrawMusicWeb.Editor.TransportTest do
     refute_push_event(view, "play", _payload)
   end
 
-  test "the playback instrument follows a new instrument for the first part", %{
-    conn: conn,
-    attrs: attrs
-  } do
-    view = host(conn, attrs)
-    assert has_element?(view, ~s(#transport[data-instrument*='"program":0']))
+  describe "instruments" do
+    setup %{attrs: attrs} do
+      flute = Part.new(73)
+      piano = Part.grand(0)
+      %{attrs: %{attrs | score: %{attrs.score | parts: [flute, piano]}}, flute: flute}
+    end
 
-    give(view, %{instrument: 73})
-    assert has_element?(view, ~s(#transport[data-instrument*='"program":73']))
-  end
+    test "each part's instrument goes to the browser", %{conn: conn, attrs: attrs} do
+      view = host(conn, attrs)
 
-  test "a fallback reports a notice naming the instrument", %{conn: conn, attrs: attrs} do
-    conn |> host(attrs) |> hook("playback_state", %{"state" => "fallback"})
+      assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
+      assert has_element?(view, ~s(#transport[data-instruments*='"program":0']))
+      assert has_element?(view, "#playback-instrument option[value=parts][selected]")
+    end
 
-    assert_receive {:component_sent, {:editor, {:flash, :info, message}}}
-    assert message =~ "Acoustic Grand Piano isn't available"
+    test "hear all parts as one instrument, and back to each part's own", %{
+      conn: conn,
+      attrs: attrs
+    } do
+      view = host(conn, attrs)
+
+      hear_as(view, "40")
+      refute has_element?(view, ~s(#transport[data-instruments*='"program":73']))
+      assert has_element?(view, ~s(#transport[data-instruments*='"program":40']))
+      refute_receive {:component_sent, _score_change}
+
+      hear_as(view, "parts")
+      assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
+    end
+
+    test "the table follows a re-instrumented part", %{conn: conn, attrs: attrs, flute: flute} do
+      view = host(conn, attrs)
+      [_flute, piano] = attrs.score.parts
+
+      give(view, %{score: %{attrs.score | parts: [%{flute | instrument: 68}, piano]}})
+      assert has_element?(view, ~s(#transport[data-instruments*='"program":68']))
+    end
+
+    test "a forged choice is ignored", %{conn: conn, attrs: attrs} do
+      view = host(conn, attrs)
+
+      hear_as(view, "200")
+      hear_as(view, "x")
+      assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
+    end
+
+    test "a fallback names its instrument", %{conn: conn, attrs: attrs} do
+      view = host(conn, attrs)
+
+      hook(view, "playback_state", %{"state" => "fallback", "program" => 73})
+      assert_receive {:component_sent, {:editor, {:flash, :info, message}}}
+      assert message =~ "Flute isn't available"
+
+      hook(view, "playback_state", %{"state" => "fallback"})
+      refute_receive {:component_sent, {:editor, {:flash, _kind, _message}}}
+    end
   end
 
   test "before playing, Stop and Rewind take the playhead back to the start", %{
@@ -220,6 +259,10 @@ defmodule DrawMusicWeb.Editor.TransportTest do
   defp give(view, changes) do
     send(view.pid, {:host_attrs, changes})
     render(view)
+  end
+
+  defp hear_as(view, value) do
+    view |> element("#playback-instrument-form") |> render_change(%{"instrument" => value})
   end
 
   defp hook(view, event, params \\ %{}) do

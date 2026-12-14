@@ -135,14 +135,14 @@ defmodule DrawMusicWeb.Help.Shortcuts.SavingAndPlayback do
         group: "Playback",
         mouse: "play a MIDI keyboard (Play mode)",
         modes: @play,
-        action: "The keys only sound, on the playback instrument; nothing is written"
+        action: "The keys only sound, on the first part's instrument; nothing is written"
       },
       %Shortcut{
         group: "Playback",
-        mouse: "Hear as",
+        mouse: "Hear all parts as",
         modes: @play,
         action:
-          "Pick the instrument to listen with; the parts keep their own (set them with the Parts button)"
+          "Each part plays on its own instrument. Pick one instrument to hear every part on it, for listening only, until you pick Each part's own or close the score; the parts keep their own (set them with the Parts button)"
       },
       %Shortcut{
         group: "Playback",
