@@ -239,11 +239,11 @@ defmodule DrawMusicWeb.EditorPlayTest do
   end
 
   # The transport stays mounted in Edit mode, with no controls, for the
-  # playback instrument (the drag tones use it).
+  # parts' instruments (the drag tones use them).
   test "in Edit mode the play events are ignored", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/")
     refute has_element?(view, "#palette-play")
-    assert has_element?(view, ~s(#transport[data-instrument*='"program":0']))
+    assert has_element?(view, ~s(#transport[data-instruments*='"program":0']))
 
     for event <- ~w(play rewind toggle_loop) do
       transport(view, event)
@@ -253,7 +253,7 @@ defmodule DrawMusicWeb.EditorPlayTest do
     refute_push_event(view, "play", _payload)
     refute_push_event(view, "rewind", _payload)
     refute_push_event(view, "loop", _payload)
-    assert has_element?(view, ~s(#transport[data-instrument*='"program":0']))
+    assert has_element?(view, ~s(#transport[data-instruments*='"program":0']))
   end
 
   # A skip before playing moves the start point; Stop (and Esc) or Rewind
@@ -357,7 +357,7 @@ defmodule DrawMusicWeb.EditorPlayTest do
     assert has_element?(view, "#palette-play", "Play")
   end
 
-  describe "the playback instrument" do
+  describe "Hear all parts as" do
     # A saved, unchanged version, so the unsaved marker means something.
     setup %{conn: conn, scope: scope} do
       version = DrawMusic.LibraryFixtures.version_fixture(scope)
@@ -375,12 +375,12 @@ defmodule DrawMusicWeb.EditorPlayTest do
       |> render_change(%{"instrument" => to_string(program)})
     end
 
-    test "starts as the version's and changes only playback", %{view: view} do
-      assert has_element?(view, "#playback-instrument option[value='0'][selected]")
+    test "starts on each part's own and changes only playback", %{view: view} do
+      assert has_element?(view, "#playback-instrument option[value=parts][selected]")
 
       hear_as(view, 73)
 
-      assert has_element?(view, ~s(#transport[data-instrument*='"program":73']))
+      assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
       assert assigns(view).extras.instrument == 0
       refute has_element?(view, "#dirty-marker")
       # Hearing it is all: the parts' instruments are set in Parts.
@@ -399,12 +399,12 @@ defmodule DrawMusicWeb.EditorPlayTest do
 
     test "an out-of-range program is ignored", %{view: view} do
       transport(view, "set_playback_instrument", %{"instrument" => "128"})
-      assert has_element?(view, "#playback-instrument option[value='0'][selected]")
+      assert has_element?(view, "#playback-instrument option[value=parts][selected]")
     end
   end
 
   test "a fallback from the hook shows a notice naming the instrument", %{view: view} do
-    transport(view, "playback_state", %{"state" => "fallback"})
+    transport(view, "playback_state", %{"state" => "fallback", "program" => 0})
 
     assert has_element?(
              view,
