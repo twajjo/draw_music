@@ -39,6 +39,14 @@ const SYNTH_OPTIONS = {
 // The sawtooth is much louder than the triangle was (decibels).
 const SYNTH_VOLUME = -12
 
+// A metronome click: a short tone, higher on a bar's first beat.
+const CLICK_HZ = 1047
+const ACCENT_HZ = 1568
+const CLICK_SECONDS = 0.03
+const CLICK_GAIN = 0.4
+// An exponential fade can't reach zero.
+const SILENT_GAIN = 0.0001
+
 function newSynth() {
   const synth = new Tone.PolySynth(Tone.Synth, SYNTH_OPTIONS).toDestination()
   synth.volume.value = SYNTH_VOLUME
@@ -264,6 +272,42 @@ export class Audio {
     await player.unlock()
     const at = player.now()
     for (const midi of midis) player.start(midi, at, duration)
+  }
+
+  // A metronome click at `atContextSeconds` (on the audio clock; see
+  // `contextTimeAt`), on its own oscillator, apart from the instrument.
+  // Gives the oscillator, so a stopped take can cut it off. Needs `unlock()`.
+  click(atContextSeconds, accent) {
+    const context = this.context
+    const oscillator = context.createOscillator()
+    const gain = context.createGain()
+    oscillator.frequency.value = accent ? ACCENT_HZ : CLICK_HZ
+    gain.gain.setValueAtTime(CLICK_GAIN, atContextSeconds)
+    gain.gain.exponentialRampToValueAtTime(SILENT_GAIN, atContextSeconds + CLICK_SECONDS)
+    oscillator.connect(gain).connect(context.destination)
+    oscillator.start(atContextSeconds)
+    oscillator.stop(atContextSeconds + CLICK_SECONDS)
+    return oscillator
+  }
+
+  // The audio-clock time that is heard at the `performance.now()` moment
+  // `performanceMs`: what to schedule a sound at so it's heard then. The
+  // output timestamp already allows for the output's latency; without one,
+  // it is taken off by hand.
+  contextTimeAt(performanceMs) {
+    const context = this.context
+    const stamp = context.getOutputTimestamp ? context.getOutputTimestamp() : null
+    if (stamp && stamp.contextTime > 0 && stamp.performanceTime > 0) {
+      return stamp.contextTime + (performanceMs - stamp.performanceTime) / 1000
+    }
+    return context.currentTime + (performanceMs - performance.now() - this.outputLatencyMs()) / 1000
+  }
+
+  // How long a sound takes from the audio clock to the speakers (ms).
+  outputLatencyMs() {
+    const context = this.context
+    if (!context) return 0
+    return (context.outputLatency || context.baseLatency || 0) * 1000
   }
 
   // Starts (or restarts) the span `from` seconds in on `player`. A note

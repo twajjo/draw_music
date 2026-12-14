@@ -36,6 +36,7 @@ defmodule DrawMusicWeb.EditorLive do
 
   alias DrawMusicWeb.Editor.{
     MidiMenu,
+    MidiRecorder,
     Palette,
     PaletteState,
     RestoredNotice,
@@ -314,6 +315,21 @@ defmodule DrawMusicWeb.EditorLive do
             midi_length={@palette.midi_length}
             parts={@session.score.parts}
             midi_part={KeyEntry.entry_part(@session.score.parts, @palette.midi_part_id)}
+            recording?={@palette.recording?}
+            record_click?={@palette.record_click?}
+            record_count_in={@palette.record_count_in}
+            record_grid={@palette.record_grid}
+          />
+          <.live_component
+            module={MidiRecorder}
+            id="midi-recorder"
+            editor_mode={@editor_mode}
+            score={@session.score}
+            ctx={@session.ctx}
+            cursor={@session.cursor}
+            recording?={@palette.recording?}
+            click?={@palette.record_click?}
+            count_in_bars={@palette.record_count_in}
           />
           <.live_component module={PaperToggle} id="score-paper-toggle" paper={@view.paper} />
         </:below_trailing>

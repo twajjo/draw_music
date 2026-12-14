@@ -135,6 +135,54 @@ defmodule DrawMusicWeb.Editor.MidiMenuTest do
     end
   end
 
+  describe "Recording settings" do
+    test "the click, the count-in and the grid are set for the session", %{view: view} do
+      assert has_element?(view, "#midi-menu-record-click-on[aria-checked=true]")
+      assert has_element?(view, "#midi-menu-record-count-in-1[aria-checked=true]")
+      assert has_element?(view, "#midi-menu-record-grid-sixteenth[aria-checked=true]")
+
+      view |> element("#midi-menu-record-click-off") |> render_click()
+      view |> element("#midi-menu-record-count-in-2") |> render_click()
+      view |> element("#midi-menu-record-grid-eighth") |> render_click()
+
+      palette = :sys.get_state(view.pid).socket.assigns.palette
+
+      assert {palette.record_click?, palette.record_count_in, palette.record_grid} ==
+               {false, 2, :eighth}
+
+      assert has_element?(view, "#midi-menu-record-grid-eighth[aria-checked=true]")
+    end
+
+    test "bad values are ignored", %{view: view} do
+      for params <- [
+            %{"field" => "click", "value" => "loud"},
+            %{"field" => "count_in", "value" => "3"},
+            %{"field" => "grid", "value" => "half"},
+            %{"field" => "tempo", "value" => "1"},
+            %{}
+          ] do
+        view |> element("#midi-menu") |> render_hook("set_record", params)
+      end
+
+      palette = :sys.get_state(view.pid).socket.assigns.palette
+
+      assert {palette.record_click?, palette.record_count_in, palette.record_grid} ==
+               {true, 1, :sixteenth}
+    end
+
+    test "they can't change while a take records", %{view: view} do
+      send(view.pid, {:editor, {:palette, %{recording?: true}}})
+
+      assert has_element?(view, "#midi-menu-record-grid-eighth[disabled]")
+
+      view
+      |> element("#midi-menu")
+      |> render_hook("set_record", %{"field" => "grid", "value" => "eighth"})
+
+      assert :sys.get_state(view.pid).socket.assigns.palette.record_grid == :sixteenth
+    end
+  end
+
   defp choose_part(view, id) do
     view |> element("#midi-menu-part-form") |> render_change(%{"part" => id})
   end

@@ -97,7 +97,14 @@ defmodule DrawMusicWeb.Help.Shortcuts.Placing do
         mouse: "MIDI capture menu, beside Sheet",
         modes: @edit,
         action:
-          "Play notes in from a MIDI keyboard (Chrome and Edge; Firefox asks first; not Safari, where the menu doesn't show). Turn on Use a MIDI keyboard (the browser asks permission) and pick the keyboard; the light is green while one is connected, and both are remembered. Into part: the part the keys go into, for now (at first the first piano-like part, else the first part, kept once you play so adding parts doesn't move it; back to that if the chosen part is removed). Length of a played note: the palette's picked value, or as long as you hold the keys, for now; your usual choice is in Preferences › Note entry"
+          "Play notes in from a MIDI keyboard (Chrome and Edge; Firefox asks first; not Safari, where the menu doesn't show). Turn on Use a MIDI keyboard (the browser asks permission) and pick the keyboard; the light is green while one is connected, and both are remembered. Into part: the part the keys go into, for now (at first the first piano-like part, else the first part, kept once you play so adding parts doesn't move it; back to that if the chosen part is removed). Length of a played note: the palette's picked value, or as long as you hold the keys, for now; your usual choice is in Preferences › Note entry. Recording, for now: the click on or off, 0 to 2 bars of count-in, and the grid a take rounds to (1/4, 1/8 or 1/16)"
+      },
+      %Shortcut{
+        group: "Placing",
+        mouse: "Record, beside MIDI capture",
+        modes: @edit,
+        action:
+          "Play in time to a click. Record starts at the start of the cursor's bar (the score's start with no cursor): after the count-in, play, then press Stop or Escape. The notes land where they fell in time, rounded to the grid, in the part chosen under Into part, from that bar to the end of the last bar you played; the part's other bars, and the other parts, stay as they were. Keys outside the part's range are left out, and the message says how many. A take past the end adds bars. The whole take is one undo step. Needs a MIDI keyboard turned on in MIDI capture"
       },
       %Shortcut{
         group: "Placing",

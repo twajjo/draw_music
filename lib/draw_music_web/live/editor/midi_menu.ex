@@ -23,6 +23,11 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
     * `:parts`: the score's parts, to choose from.
     * `:midi_part`: the part keys go into now
       (`DrawMusicWeb.EditorSupport.KeyEntry.entry_part/2`).
+    * `:recording?`: whether a take is being recorded
+      (`DrawMusicWeb.Editor.MidiRecorder`); keys then go to the take, not
+      to step entry, and the Recording settings are locked.
+    * `:record_click?`, `:record_count_in`, `:record_grid`: this session's
+      Recording settings (`DrawMusicWeb.Editor.RecordingSettings`).
 
   ## Messages to the parent
   Through `DrawMusicWeb.Editor.Intent`:
@@ -32,12 +37,14 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
       session.
     * `{:palette, %{midi_part_id: id}}`: the part chosen for the session,
       one of `:parts`.
+    * `{:palette, %{record_click?: on?}}`, `{:palette, %{record_count_in: bars}}`,
+      `{:palette, %{record_grid: grid}}`: a Recording setting chosen.
   """
 
   use DrawMusicWeb, :live_component
 
   alias DrawMusicWeb.Dropdown
-  alias DrawMusicWeb.Editor.Intent
+  alias DrawMusicWeb.Editor.{Intent, RecordingSettings}
   alias DrawMusicWeb.EditorSupport.KeysPlayed
 
   @lengths [
@@ -67,6 +74,15 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
     {:noreply, socket}
   end
 
+  def handle_event(
+        "set_record",
+        %{"field" => field, "value" => value},
+        %{assigns: %{recording?: false}} = socket
+      ) do
+    with {:ok, change} <- record_change(field, value), do: Intent.notify({:palette, change})
+    {:noreply, socket}
+  end
+
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   @impl true
@@ -81,6 +97,7 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
       phx-target={@myself}
       data-mode={@editor_mode}
       data-length={@midi_length}
+      data-recording={to_string(@recording?)}
       class="hidden"
     >
       <Dropdown.dropdown id={"#{@id}-dropdown"} class="dropdown-end">
@@ -132,6 +149,14 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
               </button>
             </div>
           </div>
+          <RecordingSettings.recording_settings
+            id={@id}
+            click?={@record_click?}
+            count_in={@record_count_in}
+            grid={@record_grid}
+            disabled?={@recording? or @editor_mode != :edit}
+            target={@myself}
+          />
         </div>
       </Dropdown.dropdown>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".MidiMenu">
@@ -200,6 +225,18 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
             if (remembered(STORE_ON) === "on") {
               this.switch.checked = true
               this.enable()
+            }
+          },
+
+          // A patch puts the server's class (hidden) back, so it is taken off
+          // again. A take starting takes the keys: a chord still held from
+          // before is never sent.
+          updated() {
+            if (!navigator.requestMIDIAccess) return
+            this.el.classList.remove("hidden")
+            if (this.el.dataset.recording === "true" && this.chord) {
+              this.chord.sent = true
+              this.chord = null
             }
           },
 
@@ -275,7 +312,8 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
 
           press(midi) {
             sharedAudio().preview([midi], SOUND_SECONDS)
-            if (this.el.dataset.mode !== "edit") return
+            // While a take records (data-recording), the recorder has the keys.
+            if (this.el.dataset.mode !== "edit" || this.el.dataset.recording === "true") return
 
             const now = performance.now()
             if (this.chord && now - this.chord.startedAt <= CHORD_WINDOW_MS) {
@@ -348,4 +386,19 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
     </form>
     """
   end
+
+  # A Recording setting chosen, as the palette change it makes.
+  defp record_change("click", value) when value in ~w(on off) do
+    {:ok, %{record_click?: value == "on"}}
+  end
+
+  defp record_change("count_in", value) when value in ~w(0 1 2) do
+    {:ok, %{record_count_in: String.to_integer(value)}}
+  end
+
+  defp record_change("grid", value) when value in ~w(quarter eighth sixteenth) do
+    {:ok, %{record_grid: String.to_existing_atom(value)}}
+  end
+
+  defp record_change(_field, _value), do: :error
 end
