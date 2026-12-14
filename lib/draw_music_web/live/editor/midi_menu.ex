@@ -9,9 +9,10 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
   to start with). The part shows only inside the menu: the button's label
   never changes, so it never moves its neighbours. Its colocated hook
   owns Web MIDI, through WEBMIDI.js: each key sounds at once on the
-  playback instrument, in both modes; in Edit mode the keys pressed within
-  50 ms of the first are gathered into one chord and reported. The on/off
-  switch and the chosen keyboard are remembered in the browser.
+  instrument of the part keys go into, in both modes; in Edit mode the
+  keys pressed within 50 ms of the first are gathered into one chord and
+  reported. The on/off switch and the chosen keyboard are remembered in
+  the browser.
 
   A standalone LiveComponent: the keyboard list, the switch and the
   connection light are the browser's, so the server leaves them alone.
@@ -98,6 +99,7 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
       data-mode={@editor_mode}
       data-length={@midi_length}
       data-recording={to_string(@recording?)}
+      data-part={@midi_part && @midi_part.id}
       class="hidden"
     >
       <Dropdown.dropdown id={"#{@id}-dropdown"} class="dropdown-end">
@@ -161,9 +163,9 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
       </Dropdown.dropdown>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".MidiMenu">
         // Web MIDI through WEBMIDI.js. The menu shows only where the browser
-        // has Web MIDI. Each key sounds at once on the playback instrument;
-        // in Edit mode (data-mode) keys pressed within CHORD_WINDOW_MS of the
-        // first form one chord, sent as "play_keys": at once after the
+        // has Web MIDI. Each key sounds at once on the instrument of the part
+        // keys go into (data-part); in Edit mode (data-mode) keys pressed
+        // within CHORD_WINDOW_MS of the first form one chord, sent as "play_keys": at once after the
         // window for the picked length, or when the last of its keys is let
         // go, with how long they were held, for the held length
         // (data-length). The switch and the keyboard are remembered here.
@@ -311,7 +313,7 @@ defmodule DrawMusicWeb.Editor.MidiMenu do
           },
 
           press(midi) {
-            sharedAudio().preview([midi], SOUND_SECONDS)
+            sharedAudio().preview([midi], SOUND_SECONDS, this.el.dataset.part)
             // While a take records (data-recording), the recorder has the keys.
             if (this.el.dataset.mode !== "edit" || this.el.dataset.recording === "true") return
 

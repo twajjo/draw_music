@@ -372,7 +372,21 @@ Each PR keeps a one-part grand score working exactly as today.
   of a removal restores the choice too; same-named parts look alike in the
   select; the select stays enabled in Play mode; a browser check that
   choosing closes the dropdown.
-- Next: real-time MIDI recording with a metronome, its own project
-  (`plans/midi-recording-design.md`, `plans/midi-recording-plan.md`),
-  then PR 12. Until PR 12, everything plays on the first
-  part's instrument.
+- **Real-time MIDI recording with a metronome (done, #140–#143):** its own
+  project (`plans/midi-recording-design.md`, `plans/midi-recording-plan.md`).
+  Record beside MIDI capture plays a click and count-in, and a take lands
+  where it was played, in the chosen part, as one undo step. Not yet tried
+  with a real keyboard.
+- **PR 12, one instrument per part (#144, #146, and 12b):** design
+  `plans/per-part-playback-design.md`, plan `plans/per-part-playback-plan.md`.
+  - 12a-1 (#144): playback events name their part; `PartSounds` is the table
+    of each part's instrument. Audition sounds only its own part's chord.
+  - 12a-2 (#145, which merged into #144's branch; catch-up #146): each part
+    plays on its own instrument; the transport's menu is "Hear all parts as"
+    ("Each part's own" by default), for listening only.
+  - 12b: the placing, drag and MIDI key tones sound on their part's
+    instrument.
+  - Deferred, from the reviews: "Loading" can end early when another
+    instrument falls back to the synth; "Loading <name>" names the first
+    part's instrument; `transport.ex` is over 500 lines.
+- Next: PR 13 (MIDI export, a track per part).

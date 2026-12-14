@@ -25,9 +25,10 @@ function oneChord(notes) {
   return notes.every((note) => note.system === notes[0].system && Math.abs(note.x - notes[0].x) < CHORD_SPREAD)
 }
 
-// The pitches to sound: only for one note or one chord (a range of notes
-// moves silently).
-export function movedMidis(scoreEl, geometry) {
+// The tones to sound, {midi, staff} each (the staff names its part): only
+// for one note or one chord (a range of notes moves silently).
+export function movedTones(scoreEl, geometry) {
   const notes = selectedNotes(scoreEl, geometry)
-  return oneChord(notes) ? notes.map((note) => pitchOf(note.step, note.alter, geometry.sf)) : []
+  if (!oneChord(notes)) return []
+  return notes.map((note) => ({midi: pitchOf(note.step, note.alter, geometry.sf), staff: note.staff}))
 }
