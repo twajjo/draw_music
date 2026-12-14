@@ -389,4 +389,16 @@ Each PR keeps a one-part grand score working exactly as today.
   - Deferred, from the reviews: "Loading" can end early when another
     instrument falls back to the synth; "Loading <name>" names the first
     part's instrument; `transport.ex` is over 500 lines.
-- Next: PR 13 (MIDI export, a track per part).
+- **PR 13, MIDI export by part:** design `plans/midi-export-parts-design.md`,
+  plan `plans/midi-export-parts-plan.md`. One track per part, named after
+  it, with its program, on channels 1, 2, … skipping 10; both staves of a
+  two-staff part on its one track. A sixteenth part shares channel 16.
+- Found meanwhile: placing a note refuses the same pitch at the same time
+  in another part (`Editing.Place`'s duplicate check compares the staff
+  kind, not the part), so unisons across parts can't be written.
+- Next: the cross-part unison fix (its own small PR), then PR 14 (MIDI
+  import, a track per part). For files that lost our embedded JSON (a DAW
+  re-saved them), PR 14 must split a two-staff part's track by register:
+  since PR 13 a piano is one track, so the old "first two tracks are treble
+  and bass" fallback puts a flute and piano file's flute on treble and the
+  whole piano on bass.

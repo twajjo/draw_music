@@ -5,7 +5,7 @@ defmodule DrawMusic.MidiCodecTest do
 
   alias DrawMusic.Library.{Composition, Key, Version}
   alias DrawMusic.MidiCodec
-  alias DrawMusic.Music.{Context, Editing, Pitch, Score, TempoChange}
+  alias DrawMusic.Music.{Context, Editing, Note, Part, Pitch, Score, TempoChange}
   alias ExMidi.MidiFile
 
   @moduletag :tmp_dir
@@ -64,6 +64,51 @@ defmodule DrawMusic.MidiCodecTest do
 
     assert tempo_events == [{0, 90}, {960, 60}, {1920, 60}, {2880, 50}, {3840, 40}]
     assert Enum.any?(conductor, &match?({:key_signature, 0, [<<-1::signed-8, 1>>]}, &1))
+  end
+
+  describe "export by part" do
+    test "each part is its own named track, on its own channel and instrument", %{tmp_dir: dir} do
+      flute = Part.new(73)
+      piano = Part.grand(0)
+      score = %{Score.new(1) | parts: [flute, piano]}
+      {score, _id} = note!(score, %Context{}, 0, "C5", on(flute, :treble))
+      {score, _id} = note!(score, %Context{}, 0, "E4", on(piano, :treble))
+      {score, _id} = note!(score, %Context{}, 0, "C3", on(piano, :bass))
+
+      assert parts_of(score, dir) == [
+               {"Flute", [{0, 73}], [{0, 72}]},
+               {"Acoustic Grand Piano", [{1, 0}], [{1, 48}, {1, 64}]}
+             ]
+    end
+
+    test "channel 10 is left for drums", %{tmp_dir: dir} do
+      channels = channels_of(score_with_parts(10), dir)
+      assert channels == Enum.to_list(0..8) ++ [10]
+    end
+
+    test "a sixteenth part shares the last channel", %{tmp_dir: dir} do
+      channels = channels_of(score_with_parts(16), dir)
+      assert channels == Enum.to_list(0..8) ++ Enum.to_list(10..15) ++ [15]
+    end
+
+    test "notes with no part, or an unknown one, go on the first part's track", %{tmp_dir: dir} do
+      parts = for _n <- 1..2, do: Part.new(73)
+      score = %{Score.new(1) | parts: parts}
+      [measure] = score.measures
+      no_part = loose_note(35, nil)
+      unknown = loose_note(37, Ecto.UUID.generate())
+      score = %{score | measures: [%{measure | notes: [no_part, unknown]}]}
+
+      assert [{_name, [{0, 73}], [{0, 72}, {0, 76}]}, {_other, [{1, 73}], []}] =
+               parts_of(score, dir)
+    end
+
+    test "a score with no parts writes one track", %{tmp_dir: dir} do
+      score = %{Score.new(1) | parts: []}
+      [measure] = score.measures
+      score = %{score | measures: [%{measure | notes: [loose_note(35, nil)]}]}
+      assert [{"Acoustic Grand Piano", [{0, 0}], [{0, 72}]}] = parts_of(score, dir)
+    end
   end
 
   describe "plain MIDI files" do
@@ -206,6 +251,73 @@ defmodule DrawMusic.MidiCodecTest do
     test "unreadable files are rejected", %{tmp_dir: dir} do
       assert import_binary("not a midi file", dir) == {:error, :invalid_midi}
     end
+  end
+
+  # The channel of each part's track, in order.
+  defp channels_of(score, dir) do
+    for {_name, [{channel, _program}], _notes} <- parts_of(score, dir), do: channel
+  end
+
+  # The tracks after the conductor, as `{name, [{channel, program}],
+  # [{channel, midi}]}`, the notes sorted.
+  defp parts_of(score, dir) do
+    composition = %Composition{name: "Parts"}
+    key = %Key{sf: 0, mode: :major, composition: composition}
+
+    version = %Version{
+      number: 1,
+      key: key,
+      time_num: 4,
+      time_den: 4,
+      tempo_bpm: 120,
+      score: score
+    }
+
+    {:ok, binary} = MidiCodec.export(version)
+    path = Path.join(dir, "parts.mid")
+    File.write!(path, binary)
+    {:midi_file, 1, 960, [_conductor | tracks]} = MidiFile.read(path)
+
+    for {:track, events} <- tracks do
+      name =
+        Enum.find_value(events, fn {kind, _delta, value} ->
+          kind == :seq_name && to_string(value)
+        end)
+
+      programs = for {:program, _delta, [channel, program]} <- events, do: {channel, program}
+      notes = for {:on, _delta, [channel, midi, _velocity]} <- events, do: {channel, midi}
+      {name, programs, Enum.sort(notes)}
+    end
+  end
+
+  # A quarter note at the bar's start on the treble staff, at `step`, in
+  # the part with `part_id`, placed directly (no part checks).
+  defp loose_note(step, part_id) do
+    %Note{
+      id: Ecto.UUID.generate(),
+      staff: :treble,
+      offset: 0,
+      value: :quarter,
+      step: step,
+      part_id: part_id
+    }
+  end
+
+  # A note on `part`'s `staff`, at the bar's start.
+  defp on(part, staff), do: %{staff: staff, offset: 0, value: :quarter, part_id: part.id}
+
+  # A score with `count` flute parts, one note each, a step apart (all in
+  # the flute's range).
+  defp score_with_parts(count) do
+    parts = for _n <- 1..count, do: Part.new(73)
+    pitches = ~w(C4 D4 E4 F4 G4 A4 B4 C5 D5 E5 F5 G5 A5 B5 C6 D6)
+
+    parts
+    |> Enum.zip(pitches)
+    |> Enum.reduce(%{Score.new(1) | parts: parts}, fn {part, spn}, score ->
+      {score, _id} = note!(score, %Context{}, 0, spn, on(part, :treble))
+      score
+    end)
   end
 
   defp import_binary(binary, dir, filename \\ "song.mid") do
