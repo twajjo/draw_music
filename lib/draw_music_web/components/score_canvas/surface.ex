@@ -69,12 +69,12 @@ defmodule DrawMusicWeb.ScoreCanvas.Surface do
         import {endTick} from "@/js/score_editor/playhead"
         import {chordAt} from "@/js/score_editor/chord"
         import {setPageCursor} from "@/js/score_editor/cursor"
-        import {keyAlter, locate, pitchOf} from "@/js/score_editor/geometry"
+        import {keyAlter, locate, pitchOf, staffOf} from "@/js/score_editor/geometry"
         import {eventTarget, onOpeningTempo, tempoKind} from "@/js/score_editor/hits"
         import {dialogOpen, keyId, typing} from "@/js/score_editor/keyboard"
         import {aimNoteDrag, dragTargets, dropParams, endNoteDrag, startNoteDrag, tempoDropAt} from "@/js/score_editor/note_drag"
         import {alterInEffect} from "@/js/score_editor/in_effect"
-        import {movedMidis} from "@/js/score_editor/moved_notes"
+        import {movedTones} from "@/js/score_editor/moved_notes"
         import {noteName} from "@/js/score_editor/note_name"
         import {Overlay} from "@/js/score_editor/overlay"
         import {modifierOf, placeParams, placementAt, tickAt} from "@/js/score_editor/placing"
@@ -88,7 +88,7 @@ defmodule DrawMusicWeb.ScoreCanvas.Surface do
         // A pointer drag shorter than this (staff spaces) is a click.
         const DRAG_THRESHOLD = 0.5
         // Length of the tone played over each new line or space (seconds).
-        const PLACEMENT_TONE = 0.25
+        const PLACEMENT_TONE_SECONDS = 0.25
         // ↑/↓: a scale step (Shift: an octave, Ctrl: a semitone); ←/→: a beat.
         const ARROWS = {ArrowUp: "up", ArrowDown: "down", ArrowLeft: "left", ArrowRight: "right"}
         export default {
@@ -197,7 +197,8 @@ defmodule DrawMusicWeb.ScoreCanvas.Surface do
             if (sound !== this.lastSound) {
               this.lastSound = sound
               const chord = chordAt(this.armed, t, this.geometry.sf)
-              this.play(chord ? chord.tones.map((tone) => tone.midi) : pitchOf(t.step, alter, this.geometry.sf))
+              const midis = chord ? chord.tones.map((tone) => tone.midi) : [pitchOf(t.step, alter, this.geometry.sf)]
+              this.play(midis.map((midi) => ({midi, staff: t.staff})))
             }
           },
 
@@ -313,7 +314,7 @@ defmodule DrawMusicWeb.ScoreCanvas.Surface do
             if (!aimNoteDrag(this.drag, this.geometry, this.overlay.toScore(e), modifier)) return
             const targets = dragTargets(this.drag)
             this.overlay.draggedNotes(this.geometry, this.drag.anchor.system, targets, this.namedTarget(targets))
-            this.play(targets.map((t) => pitchOf(t.step, t.alter, this.geometry.sf)))
+            this.play(targets.map((t) => ({midi: pitchOf(t.step, t.alter, this.geometry.sf), staff: t.staff})))
           },
 
           // With the preference on, the dragged note under the pointer is named.
@@ -483,14 +484,19 @@ defmodule DrawMusicWeb.ScoreCanvas.Surface do
           // The selection was just moved up or down: sound it.
           announceMoved() {
             this.announceMove = false
-            const midis = movedMidis(this.score, this.geometry)
-            if (midis.length > 0) this.play(midis)
+            const tones = movedTones(this.score, this.geometry)
+            if (tones.length > 0) this.play(tones)
           },
 
-          // The tone for placing and dragging, on the playback instrument: one
-          // MIDI number, or a chord's, sounded together.
-          play(midis) {
-            sharedAudio().preview([midis].flat(), PLACEMENT_TONE)
+          // The tones for placing and dragging, sounded together, each
+          // {midi, staff} on the instrument of its staff's part.
+          play(tones) {
+            const byPart = new Map()
+            for (const {midi, staff} of tones) {
+              const part = staffOf(this.geometry, staff)?.part ?? null
+              byPart.set(part, [...(byPart.get(part) || []), midi])
+            }
+            for (const [part, midis] of byPart) sharedAudio().preview(midis, PLACEMENT_TONE_SECONDS, part)
           },
         }
       </script>

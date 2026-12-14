@@ -129,6 +129,14 @@ defmodule DrawMusicWeb.Editor.MidiMenuTest do
       assert Enum.map(placed(view), & &1.part_id) == [ctx.flute.id, ctx.flute.id]
     end
 
+    test "the menu names the part keys sound on", ctx do
+      view = open(ctx, [ctx.flute, ctx.piano])
+      assert has_element?(view, "#midi-menu[data-part='#{ctx.piano.id}']")
+
+      choose_part(view, ctx.flute.id)
+      assert has_element?(view, "#midi-menu[data-part='#{ctx.flute.id}']")
+    end
+
     test "with one part there's nothing to choose", ctx do
       view = open(ctx, [ctx.piano])
       assert has_element?(view, "#midi-menu-part[disabled]")

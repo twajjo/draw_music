@@ -47,7 +47,7 @@ defmodule DrawMusicWeb.Help.Shortcuts.Placing do
         mouse: "press, drag, let go",
         modes: @edit,
         action:
-          "Press on the staff to hear the picked note, drag up or down to hear each line and space, and let go to place it",
+          "Press on the staff to hear the picked note (on that staff's part's instrument), drag up or down to hear each line and space, and let go to place it",
         diagram: :ghost_snap
       },
       %Shortcut{
@@ -111,7 +111,7 @@ defmodule DrawMusicWeb.Help.Shortcuts.Placing do
         mouse: "play a MIDI keyboard",
         modes: @edit,
         action:
-          "Each key sounds, and goes in at the cursor (the thin blue line), which then moves on after it, so you can play a tune in note by note. Keys pressed together make a chord, spelled in the key. In a part on two staves, middle C and above go on the treble staff, below it on the bass; a part on one staff takes them all. A key outside the part's range refuses the whole chord. Picked length: the palette's value (a quarter if nothing is picked); as held: the nearest value from a whole note to a 16th at the tempo there. With the palette on rests (R) a key enters a rest, on the part's top staff. Insert and Overlay work as for a click, and each press is one undo step",
+          "Each key sounds, on the instrument of the part it goes into, and goes in at the cursor (the thin blue line), which then moves on after it, so you can play a tune in note by note. Keys pressed together make a chord, spelled in the key. In a part on two staves, middle C and above go on the treble staff, below it on the bass; a part on one staff takes them all. A key outside the part's range refuses the whole chord. Picked length: the palette's value (a quarter if nothing is picked); as held: the nearest value from a whole note to a 16th at the tempo there. With the palette on rests (R) a key enters a rest, on the part's top staff. Insert and Overlay work as for a click, and each press is one undo step",
         diagram: :midi_entry
       },
       %Shortcut{
@@ -140,7 +140,7 @@ defmodule DrawMusicWeb.Help.Shortcuts.Placing do
         mouse: "drag note",
         modes: @edit,
         action:
-          "Move it up or down, hearing each step; it lands when you let go, keeping its sharp or flat (hold Shift for a sharp, Ctrl or Alt for a flat). Alone it can move to the other staff; a selected note brings the selection. A note stays on its staff up to its fourth ledger line into the gap (treble down to D3, bass up to B4); past that it goes to the other staff. Right-click › Put on the treble/bass staff moves notes on purpose"
+          "Move it up or down, hearing each step on its part's instrument; it lands when you let go, keeping its sharp or flat (hold Shift for a sharp, Ctrl or Alt for a flat). Alone it can move to the other staff; a selected note brings the selection. A note stays on its staff up to its fourth ledger line into the gap (treble down to D3, bass up to B4); past that it goes to the other staff. Right-click › Put on the treble/bass staff moves notes on purpose"
       },
       %Shortcut{
         group: "Selecting and moving",
