@@ -47,6 +47,8 @@ defmodule DrawMusicWeb.Editor.Intent do
     * `{:take, take}`: a take recorded in time
       (`DrawMusicWeb.EditorSupport.Take`), written into the part keys go
       into (`DrawMusic.Music.Recording`) as one edit. Not in Play mode.
+    * `{:mix, mix}`: the Mixer's settings (`DrawMusicWeb.Score.Mix`), for
+      listening only.
     * `:discard_draft`: drop the unsaved work brought back after a reload,
       and open the page afresh (see `DrawMusicWeb.Editor.RestoredNotice`).
   """
@@ -75,6 +77,7 @@ defmodule DrawMusicWeb.Editor.Intent do
           | {:mode, :edit | :play}
           | {:history, :undo | :redo}
           | {:parts, [DrawMusic.Music.Part.t()]}
+          | {:mix, DrawMusicWeb.Score.Mix.t()}
 
   @typedoc "Changed palette state: any of `armed`, `row_kind` and `insert?`."
   @type palette_changes :: %{

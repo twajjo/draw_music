@@ -147,6 +147,13 @@ defmodule DrawMusicWeb.Help.Shortcuts.SavingAndPlayback do
       },
       %Shortcut{
         group: "Playback",
+        mouse: "Mixer",
+        modes: @play,
+        action:
+          "A row for each part: M mutes it, S solos it (only soloed parts sound), and the slider sets how loud it plays. Changes are heard within a moment, even while playing. For listening only, until you close the score; nothing is saved, and placing and MIDI keys still sound every part"
+      },
+      %Shortcut{
+        group: "Playback",
         mouse: "click note (Play mode)",
         modes: @play,
         action: "Hear the note and its chord, and start there",

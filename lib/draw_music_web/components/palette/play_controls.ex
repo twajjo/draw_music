@@ -22,6 +22,7 @@ defmodule DrawMusicWeb.Palette.PlayControls do
   attr :instrument_options, :list, default: [], doc: "grouped select options (LibraryComponents)"
   attr :range, PlayRange, default: nil, doc: "the bounds being played (none: no measure lists)"
   attr :target, :any, default: nil, doc: "the component the controls' events go to"
+  slot :mixer, doc: "the Mixer, beside the instrument picker"
   @spec play_controls(map()) :: Phoenix.LiveView.Rendered.t()
   def play_controls(assigns) do
     ~H"""
@@ -36,11 +37,14 @@ defmodule DrawMusicWeb.Palette.PlayControls do
       <%!-- Under the transport, the full width, so its right edge lines
            up with the strip's and the score's. --%>
       <div class="col-start-1 row-start-2 flex min-w-0 flex-nowrap items-center justify-between gap-3">
-        <.instrument_picker
-          hear_as={@hear_as}
-          instrument_options={@instrument_options}
-          target={@target}
-        />
+        <div class="flex min-w-0 items-center gap-2">
+          <.instrument_picker
+            hear_as={@hear_as}
+            instrument_options={@instrument_options}
+            target={@target}
+          />
+          {render_slot(@mixer)}
+        </div>
         <.measure_range
           :if={@range}
           range={@range}
