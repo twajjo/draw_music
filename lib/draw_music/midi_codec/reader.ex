@@ -9,14 +9,12 @@ defmodule DrawMusic.MidiCodec.Reader do
   import Bitwise, only: [<<<: 2]
 
   alias DrawMusic.Library.{Import, Version}
-  alias DrawMusic.MidiCodec.Format
+  alias DrawMusic.MidiCodec.{Format, TrackParts}
 
   alias DrawMusic.Music.{
     Context,
-    Duration,
     Editing,
     KeyDetection,
-    Pitch,
     Score,
     TempoChange,
     Timeline,
@@ -26,7 +24,6 @@ defmodule DrawMusic.MidiCodec.Reader do
   alias ExMidi.MidiFile
 
   @ppq Format.ppq()
-  @grid Duration.ticks(:sixty_fourth)
   # A division with the top bit set counts SMPTE frames, not ticks per quarter.
   @smpte_division 0x8000
   @minor_mode_byte Format.mode_byte(:minor)
@@ -84,22 +81,6 @@ defmodule DrawMusic.MidiCodec.Reader do
     events
   end
 
-  # One list of notes per staff, so a staff's voices are shared out among
-  # all the tracks that land on it.
-  defp assign_staves(per_track) do
-    case Enum.reject(per_track, &(&1 == [])) do
-      [treble, bass | others] ->
-        [{:treble, more_treble}, {:bass, more_bass}] = split_at_middle_c(Enum.concat(others))
-        [{:treble, treble ++ more_treble}, {:bass, bass ++ more_bass}]
-
-      [only] ->
-        split_at_middle_c(only)
-
-      [] ->
-        []
-    end
-  end
-
   defp bpm(microseconds_per_quarter) do
     (@microseconds_per_minute / microseconds_per_quarter)
     |> round()
@@ -111,10 +92,8 @@ defmodule DrawMusic.MidiCodec.Reader do
     all = Enum.concat(tracks)
     {num, den} = time_signature_of(all)
 
-    staves =
-      tracks
-      |> Enum.map(&played_notes(&1, division))
-      |> assign_staves()
+    parts = TrackParts.parts(tracks, division, name)
+    staves = for {_part, staves} <- parts, staff <- staves, do: staff
 
     {sf, mode} = start_key(key_signature(all), staves, %Context{time_num: num, time_den: den})
     {tempo_bpm, tempos} = tempos(all, division)
@@ -128,9 +107,14 @@ defmodule DrawMusic.MidiCodec.Reader do
     }
 
     entries =
-      Enum.flat_map(staves, fn {staff, notes} -> Voicing.entries(notes, staff, sf, nil) end)
+      for {part, staves} <- parts,
+          {staff, notes} <- staves,
+          entry <- Voicing.entries(notes, staff, sf, part.id),
+          do: entry
 
-    with {:ok, score} <- Timeline.rebar(%{Score.new() | tempos: tempos}, ctx, entries) do
+    score = %{Score.new() | tempos: tempos, parts: Enum.map(parts, &elem(&1, 0))}
+
+    with {:ok, score} <- Timeline.rebar(score, ctx, entries) do
       {:ok,
        %Import{
          name: name,
@@ -218,47 +202,12 @@ defmodule DrawMusic.MidiCodec.Reader do
 
   defp known(_not_a_map, _fields), do: %{}
 
-  # [{midi, start, ticks}] in our ticks, from note on/off pairs.
-  defp played_notes(events, division) do
-    last_tick =
-      events
-      |> Enum.map(&elem(&1, 0))
-      |> Enum.max(fn -> 0 end)
-
-    {notes, open} =
-      Enum.reduce(events, {[], %{}}, fn
-        {_t, _name, [@percussion_channel | _]}, acc ->
-          acc
-
-        {tick, :on, [channel, key, _vel]}, {notes, open} ->
-          {notes, Map.update(open, {channel, key}, [tick], &(&1 ++ [tick]))}
-
-        {tick, :off, [channel, key, _vel]}, {notes, open} ->
-          case Map.get(open, {channel, key}, []) do
-            [] -> {notes, open}
-            [start | rest] -> {[{key, start, tick} | notes], Map.put(open, {channel, key}, rest)}
-          end
-
-        _event, acc ->
-          acc
-      end)
-
-    dangling = for {{_channel, key}, starts} <- open, start <- starts, do: {key, start, last_tick}
-
-    for {key, on, off} <- notes ++ dangling, Pitch.in_range?(key) do
-      start = quantize(on, division)
-      {key, start, max(quantize(off, division) - start, @grid)}
-    end
-  end
-
   defp program(events) do
     Enum.find_value(events, @default_program, fn
       {_tick, :program, [channel, program]} when channel != @percussion_channel -> program
       _event -> nil
     end)
   end
-
-  defp quantize(tick, division), do: round(tick * @ppq / division / @grid) * @grid
 
   # The longest run from the first change whose steps all go one way.
   defp ramp_run([first | rest]) do
@@ -277,13 +226,6 @@ defmodule DrawMusic.MidiCodec.Reader do
       end)
 
     Enum.reverse(run)
-  end
-
-  defp split_at_middle_c(notes) do
-    {treble, bass} =
-      Enum.split_with(notes, fn {key, _start, _ticks} -> key >= Pitch.middle_c() end)
-
-    [{:treble, treble}, {:bass, bass}]
   end
 
   # The key the music starts in, from its opening bars. The file's own key
@@ -313,7 +255,7 @@ defmodule DrawMusic.MidiCodec.Reader do
     changes =
       events
       |> Enum.flat_map(fn
-        {tick, :tempo, [mpq]} when mpq > 0 -> [{quantize(tick, division), bpm(mpq)}]
+        {tick, :tempo, [mpq]} when mpq > 0 -> [{Format.quantize(tick, division), bpm(mpq)}]
         _event -> []
       end)
       |> Enum.sort_by(&elem(&1, 0))
@@ -337,18 +279,6 @@ defmodule DrawMusic.MidiCodec.Reader do
     {start, group_ramps(kept)}
   end
 
-  defp text(bytes) do
-    trimmed =
-      bytes
-      |> IO.iodata_to_binary()
-      |> String.trim()
-
-    case trimmed do
-      "" -> nil
-      text -> text
-    end
-  end
-
   defp time_signature_of(events) do
     Enum.find_value(events, {@defaults.time_num, @defaults.time_den}, fn
       {_tick, :time_signature, [<<num, dd, _rest::binary>>]} ->
@@ -363,7 +293,7 @@ defmodule DrawMusic.MidiCodec.Reader do
   defp track_name(tracks) do
     Enum.find_value(tracks, fn events ->
       Enum.find_value(events, fn
-        {_tick, :seq_name, bytes} -> text(bytes)
+        {_tick, :seq_name, bytes} -> Format.text(bytes)
         _event -> nil
       end)
     end)

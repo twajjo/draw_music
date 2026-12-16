@@ -68,6 +68,10 @@ defmodule DrawMusic.Music.Part do
     }
   end
 
+  @doc "The most characters a part's name (or short name) may have."
+  @spec max_name_length() :: pos_integer()
+  def max_name_length, do: @max_name_length
+
   @doc "The staff layouts a part can have."
   @spec layouts() :: [layout()]
   def layouts, do: @layouts

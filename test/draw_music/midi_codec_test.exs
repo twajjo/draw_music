@@ -159,10 +159,9 @@ defmodule DrawMusic.MidiCodecTest do
              ]
     end
 
-    # Tracks past the first two are split at middle C, so their low notes
-    # share the bass staff with the second track's: they must share its
-    # voices too, not reuse voice 1 at the same time.
-    test "notes from several tracks on one staff get separate voices", %{tmp_dir: dir} do
+    # An organ's hands merge into one grand part; its pedal track, after
+    # them, is a part of its own.
+    test "a track after two hands is a part of its own", %{tmp_dir: dir} do
       treble = [{:on, 0, [0, 72, 80]}, {:off, 480, [0, 72, 0]}, {:track_end, 0, []}]
       bass = [{:on, 0, [1, 52, 80]}, {:off, 960, [1, 52, 0]}, {:track_end, 0, []}]
       pedal = [{:on, 0, [2, 43, 80]}, {:off, 480, [2, 43, 0]}, {:track_end, 0, []}]
@@ -176,17 +175,61 @@ defmodule DrawMusic.MidiCodecTest do
         )
 
       {:ok, imported} = MidiCodec.import(path, "Organ.mid")
+      %Score{parts: [hands, pedals]} = score = imported.version.score
 
-      bass_voices =
-        for m <- imported.version.score.measures, n <- m.notes, n.staff == :bass do
-          {Pitch.name(n.step, n.alter), n.voice}
+      placed =
+        for m <- score.measures, n <- m.notes do
+          {n.part_id, n.staff, Pitch.name(n.step, n.alter)}
         end
 
-      assert [{"E3", e3}, {"G2", g2}] = Enum.sort(bass_voices)
-      assert e3 != g2
+      assert Enum.sort(placed) ==
+               Enum.sort([
+                 {hands.id, :treble, "C5"},
+                 {hands.id, :bass, "E3"},
+                 {pedals.id, :bass, "G2"}
+               ])
 
       ctx = %Context{time_num: imported.version.time_num, time_den: imported.version.time_den}
-      assert {:ok, _score} = Editing.rebar_to(imported.version.score, ctx, ctx)
+      assert {:ok, _score} = Editing.rebar_to(score, ctx, ctx)
+    end
+
+    test "a plain file imports a part per track", %{tmp_dir: dir} do
+      flute = [
+        {:program, 0, [0, 73]},
+        {:on, 0, [0, 77, 80]},
+        {:off, 480, [0, 77, 0]},
+        {:track_end, 0, []}
+      ]
+
+      piano = [
+        {:program, 0, [1, 0]},
+        {:on, 0, [1, 64, 80]},
+        {:on, 0, [1, 48, 80]},
+        {:off, 480, [1, 64, 0]},
+        {:off, 0, [1, 48, 0]},
+        {:track_end, 0, []}
+      ]
+
+      path = Path.join(dir, "Duet.mid")
+      :ok = MidiFile.write({:midi_file, 1, 480, [{:track, flute}, {:track, piano}]}, path)
+      {:ok, imported} = MidiCodec.import(path, "Duet.mid")
+
+      %Score{parts: [flute_part, piano_part]} = score = imported.version.score
+
+      assert {flute_part.name, flute_part.layout, piano_part.name, piano_part.layout} ==
+               {"Flute", :treble, "Acoustic Grand Piano", :grand}
+
+      placed =
+        for m <- score.measures,
+            n <- m.notes,
+            do: {n.part_id, n.staff, Pitch.name(n.step, n.alter)}
+
+      assert Enum.sort(placed) ==
+               Enum.sort([
+                 {flute_part.id, :treble, "F5"},
+                 {piano_part.id, :treble, "E4"},
+                 {piano_part.id, :bass, "C3"}
+               ])
     end
 
     # A D minor scale with its raised seventh, two octaves up and down.

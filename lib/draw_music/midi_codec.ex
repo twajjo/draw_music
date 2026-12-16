@@ -18,14 +18,17 @@ defmodule DrawMusic.MidiCodec do
   reserved for non-commercial use), so files made here re-import exactly.
 
   Import uses that JSON when present. Otherwise it converts the notes:
-  times are rounded to the nearest 64th; the first two tracks with notes
-  become treble and bass (or notes split at middle C when there is only
-  one); notes struck together with the same length become a chord, placed
-  in the lowest of the staff's four voices that is free at that moment, so
-  a held note under moving ones keeps its length. Overlaps of less than a
-  sixteenth are legato playing and are trimmed. A chord that finds all four
-  voices busy is dropped. Gaps become rests. Percussion (channel 10) is
-  ignored.
+  times are rounded to the nearest 64th; each track (each channel of a
+  track holding several) becomes a part on its program, with the
+  instrument's usual staves, and two neighbouring tracks of a grand-staff
+  instrument, the higher first, become one part's two hands
+  (`DrawMusic.MidiCodec.TrackParts` has the rules). On a staff, notes
+  struck together with the same length become a chord, placed in the
+  lowest of the staff's four voices that is free at that moment, so a held
+  note under moving ones keeps its length. Overlaps of less than a
+  sixteenth are legato playing and are trimmed. A chord that finds all
+  four voices busy is dropped. Gaps become rests. Percussion (channel 10)
+  is ignored.
   """
 
   alias DrawMusic.Library.{Import, Version}

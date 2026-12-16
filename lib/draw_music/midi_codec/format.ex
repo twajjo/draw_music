@@ -47,9 +47,41 @@ defmodule DrawMusic.MidiCodec.Format do
   @spec ppq() :: pos_integer()
   def ppq, do: Duration.ppq()
 
+  @doc """
+  A file's `tick` (`division` ticks a quarter) in our ticks, rounded to the
+  nearest 64th.
+  """
+  @spec quantize(non_neg_integer(), pos_integer()) :: non_neg_integer()
+  def quantize(tick, division) do
+    grid = Duration.ticks(:sixty_fourth)
+    round(tick * Duration.ppq() / division / grid) * grid
+  end
+
   @doc "The start of our sequencer-specific event's data."
   @spec signature() :: binary()
   def signature, do: @signature
+
+  @doc """
+  A text event's bytes as trimmed text, or nil when blank. Bytes that
+  aren't UTF-8 are read as Latin-1, as older programs wrote them.
+  """
+  @spec text(iodata()) :: String.t() | nil
+  def text(bytes) do
+    binary = IO.iodata_to_binary(bytes)
+
+    utf8 =
+      case String.valid?(binary) do
+        true -> binary
+        false -> :unicode.characters_to_binary(binary, :latin1)
+      end
+
+    trimmed = String.trim(utf8)
+
+    case trimmed do
+      "" -> nil
+      text -> text
+    end
+  end
 
   @doc "The version fields our files carry."
   @spec version_fields() :: [atom()]
