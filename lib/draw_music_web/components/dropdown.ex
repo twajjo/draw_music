@@ -5,7 +5,9 @@ defmodule DrawMusicWeb.Dropdown do
   chains `close/2` before its own action).
 
   A native `<details>` only closes when its summary is clicked, so this
-  closes it by removing its `open` attribute. Escape is caught first (its
+  closes it by removing its `open` attribute. The server's patches leave
+  `open` alone, so a menu whose items change what it shows (the Mixer)
+  stays open while they are used. Escape is caught first (its
   colocated hook listens before anything else on the page): with a menu
   open, Escape only closes the menu, and doesn't also stop playback or
   clear the selection.
@@ -39,6 +41,7 @@ defmodule DrawMusicWeb.Dropdown do
       class={["dropdown", @class]}
       phx-hook=".Dropdown"
       phx-click-away={JS.remove_attribute("open")}
+      phx-mounted={JS.ignore_attributes(["open"])}
     >
       <summary :for={summary <- @summary} {summary_attributes(summary)}>
         {render_slot(summary)}

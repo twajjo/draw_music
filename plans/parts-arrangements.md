@@ -402,4 +402,8 @@ Each PR keeps a one-part grand score working exactly as today.
   programs; two neighbouring tracks of a grand-staff instrument, the higher
   first, become one part's two hands (which also restores the staves of
   exports made before PR 13). Past sixteen, the rest join the sixteenth.
-- Next: PR 15 (per-part mute and solo, volume, "Hear as" per part).
+- **PR 15, the Mixer:** design `plans/part-mixer-design.md`, plan
+  `plans/part-mixer-plan.md`. Listening controls for the session, never
+  saved: a Mixer popover in Play mode, a row per part with mute, solo and
+  volume (15a-1: the mix in the table and engine; 15a-2: the Mixer
+  itself). Next: 15b, "Hear as" per part, replacing "Hear all parts as".

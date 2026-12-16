@@ -48,6 +48,7 @@ defmodule DrawMusicWeb.EditorLive do
   }
 
   alias DrawMusicWeb.EditorLive.{Edit, KeepDraft, Versions, ViewChanges}
+  alias DrawMusicWeb.Score.Mix
 
   @impl true
   def handle_event("edit_details", _params, socket) do
@@ -178,6 +179,10 @@ defmodule DrawMusicWeb.EditorLive do
      |> left_out(Recording.outside(take.notes, part), part)}
   end
 
+  def handle_info({:editor, {:mix, %Mix{} = mix}}, socket) do
+    {:noreply, assign(socket, :mix, mix)}
+  end
+
   def handle_info({:editor, {:mode, mode}}, socket) when mode in [:edit, :play] do
     {:noreply,
      socket
@@ -224,6 +229,8 @@ defmodule DrawMusicWeb.EditorLive do
      # At most one dialog (or the right-click menu) is open at a time.
      |> assign(:dialog, nil)
      |> assign(:editor_mode, :edit)
+     # The Mixer's settings: for listening only, while the editor is open.
+     |> assign(:mix, Mix.new())
      |> assign(:extras, VersionExtras.from_version(version))
      |> assign(:view, View.from_user(socket.assigns.current_scope.user))
      # Unsaved work kept from before a reload takes the place of what the
@@ -286,6 +293,7 @@ defmodule DrawMusicWeb.EditorLive do
             engraved={@drawing.engraved}
             editor_mode={@editor_mode}
             lines?={@view.layout == :page}
+            mix={@mix}
           />
         </:play_controls>
         <:below_mode>

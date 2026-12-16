@@ -43,7 +43,8 @@ defmodule DrawMusicWeb.Editor.Transport do
     * `:editor_mode`: `:edit` or `:play`.
     * `:lines?`: whether the layout has lines of music to skip by.
     * `:mix`: the Mixer's settings (`DrawMusicWeb.Score.Mix`), for the
-      score's parts: who sounds in Play, and how loud.
+      score's parts: who sounds in Play, and how loud. The Mixer
+      (`DrawMusicWeb.Editor.Mixer`) sits in the play controls.
 
   ## Intents
     * `{:session, fun}`: choosing measures selects them; Whole piece
@@ -59,7 +60,7 @@ defmodule DrawMusicWeb.Editor.Transport do
   alias DrawMusic.Engraving.Engraved
   alias DrawMusic.Music.{Playback, PlayRange, Session, TempoMap}
   alias DrawMusic.Samples
-  alias DrawMusicWeb.Editor.Intent
+  alias DrawMusicWeb.Editor.{Intent, Mixer}
   alias DrawMusicWeb.LibraryComponents
   alias DrawMusicWeb.Score.{Mix, PartSounds, PlaybackPayload}
 
@@ -257,7 +258,11 @@ defmodule DrawMusicWeb.Editor.Transport do
         instrument_options={@instrument_options}
         range={@range}
         target={@myself}
-      />
+      >
+        <:mixer>
+          <.live_component module={Mixer} id="mixer" parts={@score.parts} mix={@mix} />
+        </:mixer>
+      </.play_controls>
       <script :type={Phoenix.LiveView.ColocatedHook} name=".Transport">
         // Playback in the browser: the server's play events on the shared
         // audio engine, the play keys (Play mode), and the parts' instruments
