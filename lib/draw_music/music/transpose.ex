@@ -40,10 +40,13 @@ defmodule DrawMusic.Music.Transpose do
         %{m | notes: Enum.map(m.notes, &move(&1, steps, semis, to_sf))}
       end)
 
-    unplayable = for m <- measures, n <- m.notes, not Ranges.fits?(score.parts, n), do: n
+    # A note already out of its range (an imported file's, say) may stay so.
+    already = MapSet.new(Ranges.outside(score), fn {_index, note} -> note.id end)
+    moved = %{score | measures: measures}
+    unplayable = for {_index, note} <- Ranges.outside(moved), note.id not in already, do: note
 
     case unplayable do
-      [] -> {:ok, %{score | measures: measures}}
+      [] -> {:ok, moved}
       _out_of_range -> {:error, :out_of_range}
     end
   end

@@ -3,7 +3,17 @@ defmodule DrawMusic.Music.EditingTest do
 
   import DrawMusic.MusicHelpers
 
-  alias DrawMusic.Music.{Chords, Context, Editing, Part, Score, TempoChange, Transpose}
+  alias DrawMusic.Music.{
+    Chords,
+    Context,
+    Editing,
+    Note,
+    Part,
+    Pitch,
+    Score,
+    TempoChange,
+    Transpose
+  }
 
   @ctx %Context{}
 
@@ -286,6 +296,28 @@ defmodule DrawMusic.Music.EditingTest do
         note!(Score.new(), @ctx, 0, "B0", %{staff: :bass, offset: 0, value: :quarter})
 
       assert Transpose.to_key(score, {0, :major}, {-1, :major}, :down) == {:error, :out_of_range}
+    end
+
+    # An imported file may hold a note its instrument can't play: it stays
+    # where it is, and doesn't stop the rest from moving.
+    test "a note already out of range doesn't block the move" do
+      flute = Part.new(73)
+      score = %{Score.new() | parts: [flute]}
+      [measure] = score.measures
+      # A3, a whole step up to B3: still below the flute's C4.
+      low = %Note{
+        id: Ecto.UUID.generate(),
+        part_id: flute.id,
+        staff: :treble,
+        voice: 1,
+        offset: 0,
+        value: :quarter,
+        step: Pitch.step(5, 3)
+      }
+
+      score = %{score | measures: [%{measure | notes: [low]}]}
+
+      assert {:ok, _moved} = Transpose.to_key(score, {0, :major}, {2, :major}, :up)
     end
   end
 
