@@ -42,6 +42,8 @@ defmodule DrawMusicWeb.Editor.Transport do
     * `:engraved`: the laid-out score, for where measures and lines start.
     * `:editor_mode`: `:edit` or `:play`.
     * `:lines?`: whether the layout has lines of music to skip by.
+    * `:mix`: the Mixer's settings (`DrawMusicWeb.Score.Mix`), for the
+      score's parts: who sounds in Play, and how loud.
 
   ## Intents
     * `{:session, fun}`: choosing measures selects them; Whole piece
@@ -59,7 +61,7 @@ defmodule DrawMusicWeb.Editor.Transport do
   alias DrawMusic.Samples
   alias DrawMusicWeb.Editor.Intent
   alias DrawMusicWeb.LibraryComponents
-  alias DrawMusicWeb.Score.{PartSounds, PlaybackPayload}
+  alias DrawMusicWeb.Score.{Mix, PartSounds, PlaybackPayload}
 
   # The controls' events; Edit mode (the controls gone, their keys off)
   # ignores a stray one. The hook's reports (`playback_state`,
@@ -220,6 +222,7 @@ defmodule DrawMusicWeb.Editor.Transport do
        playback: :idle,
        loop?: false,
        hear_as: nil,
+       mix: Mix.new(),
        sounds: nil,
        instrument_options: LibraryComponents.instrument_options(),
        lines?: true,
@@ -414,14 +417,17 @@ defmodule DrawMusicWeb.Editor.Transport do
 
   defp assign_range(socket), do: assign(socket, :range, nil)
 
-  # The parts' instruments, worked out again only when the parts or "Hear
-  # all parts as" change: each source looks at what is installed.
-  defp assign_sounds(%{assigns: %{score: score, hear_as: hear_as}} = socket) do
-    key = {score.parts, hear_as}
+  # The parts' sounds, worked out again only when the parts, "Hear all parts
+  # as" or the mix change: each source looks at what is installed.
+  defp assign_sounds(%{assigns: %{score: score, hear_as: hear_as, mix: mix}} = socket) do
+    key = {score.parts, hear_as, mix}
 
     case socket.assigns do
-      %{sounds_key: ^key} -> socket
-      _changed -> assign(socket, sounds: PartSounds.for_score(score, hear_as), sounds_key: key)
+      %{sounds_key: ^key} ->
+        socket
+
+      _changed ->
+        assign(socket, sounds: PartSounds.for_score(score, hear_as, mix), sounds_key: key)
     end
   end
 

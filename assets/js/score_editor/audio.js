@@ -264,7 +264,12 @@ export class Audio {
     while (this.next < this.events.length && this.events[this.next].start < at + LOOKAHEAD) {
       const ev = this.events[this.next++]
       const start = Math.max(ev.start, this.from)
-      this.spanPlayer(ev.part_id).start(ev.midi, this.t0 + start, ev.start + ev.duration - start)
+      // The Mixer, read as each note is handed over, so a change is heard
+      // from the next notes, mid-Play too.
+      const {audible, loudness} = this.players.mixFor(ev.part_id)
+      if (audible) {
+        this.spanPlayer(ev.part_id).start(ev.midi, this.t0 + start, ev.start + ev.duration - start, loudness)
+      }
       const elements = ev.ids.map((id) => document.getElementById(`note-${id}`)).filter(Boolean)
       this.lit.push({ev, elements, on: false})
     }

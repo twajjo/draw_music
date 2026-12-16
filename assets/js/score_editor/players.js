@@ -1,9 +1,11 @@
 // The instruments the parts play on, for the audio engine (audio.js): one
 // player per distinct source, so two parts on the same instrument share
 // it. The table comes from the transport's data-instruments
-// (DrawMusicWeb.Score.PartSounds): {parts: {[partId]: source}, default:
-// source}, each source {kind: "splendid" | "soundfont" | "synth", url,
-// name, program}. A part with no entry plays on `default`.
+// (DrawMusicWeb.Score.PartSounds): {parts: {[partId]: {source,
+// volume_percent, audible}}, default: source}, each source {kind:
+// "splendid" | "soundfont" | "synth", url, name, program}. A part with no
+// entry plays on `default`, heard at full volume. The Mixer's volume and
+// audible apply in Play only (`mixFor`).
 //
 // Every player runs on the one AudioContext the engine gives, Tone's synth
 // included, so all of them keep the same time. A player still loading
@@ -33,14 +35,18 @@ const newSynth = () => {
   return synth
 }
 
+// A note's loudness at full volume: smplr's own default velocity (of 127).
+const FULL_VELOCITY = 100
+
 // The built-in fallback: a Tone.js synth. Stopping disposes it (that also
-// cancels attacks it has scheduled) and starts a fresh one.
+// cancels attacks it has scheduled) and starts a fresh one. Each player's
+// start takes a loudness from 0 to 1 (1 if not given).
 function synthPlayer() {
   let synth = newSynth()
 
   return {
-    start: (midi, time, duration) => {
-      synth.triggerAttackRelease(Tone.Frequency(midi, "midi").toFrequency(), duration, time)
+    start: (midi, time, duration, loudness = 1) => {
+      synth.triggerAttackRelease(Tone.Frequency(midi, "midi").toFrequency(), duration, time, loudness)
     },
     stop: () => {
       synth.dispose()
@@ -58,8 +64,11 @@ function smplrPlayer(instrument) {
   let stops = []
 
   return {
-    start: (midi, time, duration) => {
-      stops.push(instrument.start({note: midi, time, duration}))
+    start: (midi, time, duration, loudness = 1) => {
+      // smplr's loudness goes as the velocity squared, the synth's straight
+      // with it: the square root makes the Mixer's slider the same on both.
+      const velocity = Math.round(FULL_VELOCITY * Math.sqrt(loudness))
+      stops.push(instrument.start({note: midi, time, duration, velocity}))
     },
     stop: () => {
       stops.forEach((stopNote) => stopNote())
@@ -117,9 +126,18 @@ export class Players {
     if (idle) this.prune()
   }
 
+  // How a part is heard in Play: {audible, loudness} (0 to 1), as the
+  // Mixer set it; a part with no entry at full volume.
+  mixFor(partId) {
+    const sound = this.table.parts[partId]
+    if (!sound) return {audible: true, loudness: 1}
+    return {audible: sound.audible && sound.volume_percent > 0, loudness: sound.volume_percent / 100}
+  }
+
   // The player for a part's sounds: its own once loaded, else the synth.
   playerFor(partId) {
-    const source = this.table.parts[partId] || this.table.default
+    const sound = this.table.parts[partId]
+    const source = (sound && sound.source) || this.table.default
     const entry = source && this.entries.get(sourceKey(source))
     return (entry && entry.player) || this.sharedSynth()
   }
@@ -152,7 +170,8 @@ export class Players {
 
   // The distinct sources the table names.
   sources() {
-    const all = [this.table.default, ...Object.values(this.table.parts)].filter(Boolean)
+    const parts = Object.values(this.table.parts).map((sound) => sound.source)
+    const all = [this.table.default, ...parts].filter(Boolean)
     return [...new Map(all.map((source) => [sourceKey(source), source])).values()]
   }
 
