@@ -17,12 +17,9 @@ defmodule DrawMusicWeb.Editor.Transport do
   `data-instruments`).
 
   ## Bounds and cursor
-  The bounds (`DrawMusic.Music.PlayRange`) are the part of the piece Play,
-  Loop, Rewind, Stop, the skips and ⏭ work in: the measures chosen in the
-  From/To lists (which select them), else the selection's span, else the
-  whole piece. The cursor is where in them Play starts; skips and ⏭ move
-  it without touching the selection. A new selection, Stop, Rewind and the
-  end of a span take it back to the start of the bounds.
+  The bounds are the part of the piece Play, Loop, Rewind, Stop, the skips
+  and ⏭ work in; the cursor is where in them Play starts. They are worked
+  out in `DrawMusicWeb.Editor.TransportBounds`.
 
   ## When playback stops
   The component compares each new set of inputs with the last one:
@@ -43,12 +40,12 @@ defmodule DrawMusicWeb.Editor.Transport do
     * `:lines?`: whether the layout has lines of music to skip by.
     * `:mix`: the Mixer's settings (`DrawMusicWeb.Score.Mix`), for the
       score's parts: who sounds in Play, how loud, and on which
-      instrument. The Mixer
-      (`DrawMusicWeb.Editor.Mixer`) sits in the play controls.
+      instrument. The Mixer (`DrawMusicWeb.Editor.Mixer`) sits in the
+      play controls.
 
   ## Intents
     * `{:session, fun}`: choosing measures selects them; Whole piece
-      clears the selection.
+      clears the selection (both sent from `TransportBounds`).
     * `{:flash, kind, message}`: nothing to play; the instrument fell back
       to the synth.
   """
@@ -57,10 +54,9 @@ defmodule DrawMusicWeb.Editor.Transport do
 
   import DrawMusicWeb.Palette.PlayControls
 
-  alias DrawMusic.Engraving.Engraved
-  alias DrawMusic.Music.{Playback, PlayRange, Session, TempoMap}
+  alias DrawMusic.Music.{Playback, PlayRange, TempoMap}
   alias DrawMusic.Samples
-  alias DrawMusicWeb.Editor.{Intent, Mixer}
+  alias DrawMusicWeb.Editor.{Intent, Mixer, TransportBounds}
   alias DrawMusicWeb.Score.{Mix, PartSounds, PlaybackPayload}
 
   # The controls' events; Edit mode (the controls gone, their keys off)
@@ -98,7 +94,10 @@ defmodule DrawMusicWeb.Editor.Transport do
 
   # A span played to its end (not looped): the cursor goes back to the start.
   def handle_event("playback_ended", _params, socket) do
-    {:noreply, assign(socket, playback: :idle, cursor: nil)}
+    {:noreply,
+     socket
+     |> assign(:playback, :idle)
+     |> TransportBounds.to_start()}
   end
 
   def handle_event("playback_state", %{"state" => "fallback", "program" => program}, socket) do
@@ -122,7 +121,7 @@ defmodule DrawMusicWeb.Editor.Transport do
     {:noreply, push_event(socket, "rewind", %{})}
   end
 
-  def handle_event("rewind", _params, socket), do: {:noreply, assign(socket, :cursor, nil)}
+  def handle_event("rewind", _params, socket), do: {:noreply, TransportBounds.to_start(socket)}
 
   # From/To: measures `first` to `last` become the bounds, selected. Not
   # while playing; paused, the new selection drops the paused span.
@@ -131,9 +130,12 @@ defmodule DrawMusicWeb.Editor.Transport do
   end
 
   def handle_event("set_measures", %{"first" => first, "last" => last}, socket) do
-    case {parse_measure(first), parse_measure(last)} do
-      {{:ok, first}, {:ok, last}} -> {:noreply, choose_measures(socket, first, last)}
-      _invalid -> {:noreply, socket}
+    case {TransportBounds.parse_measure(first), TransportBounds.parse_measure(last)} do
+      {{:ok, first}, {:ok, last}} ->
+        {:noreply, TransportBounds.choose_measures(socket, first, last)}
+
+      _invalid ->
+        {:noreply, socket}
     end
   end
 
@@ -143,11 +145,11 @@ defmodule DrawMusicWeb.Editor.Transport do
   # gets the starts); before playing, the cursor moves there.
   def handle_event("skip", %{"by" => by} = params, socket) when by in ~w(measure line) do
     back? = match?(%{"dir" => "back"}, params)
-    starts = skip_points(socket.assigns.engraved, by)
+    starts = TransportBounds.skip_points(socket.assigns.engraved, by)
 
     case socket.assigns.playback do
       state when state in [:idle, :loading] ->
-        {:noreply, skip_cursor(socket, starts, back?)}
+        {:noreply, TransportBounds.skip_cursor(socket, starts, back?)}
 
       _sounding ->
         {:noreply, push_event(socket, "skip", %{by: by, back: back?, starts: starts})}
@@ -159,7 +161,7 @@ defmodule DrawMusicWeb.Editor.Transport do
     {:noreply,
      socket
      |> stop_playback()
-     |> assign(:cursor, nil)}
+     |> TransportBounds.to_start()}
   end
 
   # ⏭: playing with Loop on, the same as Rewind; otherwise playback stops
@@ -168,11 +170,11 @@ defmodule DrawMusicWeb.Editor.Transport do
     {:noreply, push_event(socket, "rewind", %{})}
   end
 
-  def handle_event("to_end", _params, %{assigns: %{range: %PlayRange{to: to}}} = socket) do
+  def handle_event("to_end", _params, %{assigns: %{range: %PlayRange{}}} = socket) do
     {:noreply,
      socket
      |> stop_playback()
-     |> assign(:cursor, to)}
+     |> TransportBounds.to_end()}
   end
 
   def handle_event("toggle_loop", _params, socket) do
@@ -190,8 +192,7 @@ defmodule DrawMusicWeb.Editor.Transport do
   end
 
   def handle_event("whole_piece", _params, socket) do
-    Intent.notify({:session, &Session.clear_selection/1})
-    {:noreply, assign(socket, measures: nil, cursor: nil)}
+    {:noreply, TransportBounds.whole_piece(socket)}
   end
 
   # Anything else from the browser (malformed params) is ignored.
@@ -381,24 +382,16 @@ defmodule DrawMusicWeb.Editor.Transport do
     old = socket.assigns
     socket = assign(socket, assigns)
     stale? = stale?(old, socket.assigns)
-    reselected? = reselected?(old, socket.assigns)
+    reselected? = TransportBounds.reselected?(old, socket.assigns)
 
     {:ok,
      socket
      |> stop_if(stale?)
      |> drop_paused(reselected?)
-     |> reset_cursor(stale? or reselected?)
+     |> TransportBounds.reset_cursor(stale? or reselected?)
      |> assign_sounds()
-     |> assign_range()}
+     |> TransportBounds.assign_range()}
   end
-
-  # The bounds, worked out in Play mode only (the controls and the playhead
-  # are Play mode's): a long score takes a moment to walk through.
-  defp assign_range(%{assigns: %{editor_mode: :play} = assigns} = socket) do
-    assign(socket, :range, range(assigns))
-  end
-
-  defp assign_range(socket), do: assign(socket, :range, nil)
 
   # The parts' sounds, worked out again only when the parts or the mix
   # change: each source looks at what is installed. A part heard on a new
@@ -420,17 +413,6 @@ defmodule DrawMusicWeb.Editor.Transport do
     end
   end
 
-  defp choose_measures(socket, first, last) do
-    %{score: score, ctx: ctx} = socket.assigns
-    range = PlayRange.measures(score, ctx, first, last)
-    ids = PlayRange.ids(range, score, ctx)
-    Intent.notify({:session, &Session.select(&1, ids, false)})
-
-    socket
-    |> assign(measures: %{first: range.first, last: range.last, ids: MapSet.new(ids)})
-    |> assign(:cursor, nil)
-  end
-
   # A new selection is what the next Play plays: a paused span is dropped,
   # so Play starts the new one instead of resuming the old.
   defp drop_paused(%{assigns: %{playback: state}} = socket, true = _reselected?)
@@ -446,13 +428,6 @@ defmodule DrawMusicWeb.Editor.Transport do
   defp nothing_to_play(socket) do
     Intent.notify({:flash, :error, "Nothing to play here."})
     socket
-  end
-
-  defp parse_measure(value) do
-    case Integer.parse(to_string(value)) do
-      {number, ""} when number > 0 -> {:ok, number}
-      _invalid -> :error
-    end
   end
 
   # The whole of the bounds goes to the browser, `at` seconds in to start.
@@ -498,40 +473,6 @@ defmodule DrawMusicWeb.Editor.Transport do
   end
 
   defp playback_state(socket, _state, _program), do: socket
-
-  # The chosen measures while they are still what is selected; otherwise
-  # the selection's span (the whole piece with nothing selected).
-  defp range(%{measures: %{ids: ids} = measures, selection: ids, score: score, ctx: ctx}) do
-    PlayRange.measures(score, ctx, measures.first, measures.last)
-  end
-
-  defp range(%{score: score, ctx: ctx, selection: selection}) do
-    PlayRange.of_selection(score, ctx, selection)
-  end
-
-  # Only a change of selection counts, not the first inputs.
-  defp reselected?(%{selection: old}, %{selection: new}), do: old != new
-  defp reselected?(_first, _new), do: false
-
-  defp reset_cursor(socket, true = _bounds_changed?), do: assign(socket, :cursor, nil)
-  defp reset_cursor(socket, false), do: socket
-
-  # Before playing, a skip moves the cursor, inside the bounds.
-  defp skip_cursor(
-         %{assigns: %{range: %PlayRange{} = range, cursor: cursor}} = socket,
-         starts,
-         back?
-       ) do
-    case PlayRange.skip(range, starts, PlayRange.start(range, cursor), back?) do
-      nil -> socket
-      tick -> assign(socket, :cursor, tick)
-    end
-  end
-
-  defp skip_cursor(socket, _starts, _back?), do: socket
-
-  defp skip_points(engraved, "measure"), do: Engraved.measure_starts(engraved)
-  defp skip_points(engraved, "line"), do: Engraved.line_starts(engraved)
 
   # The browser's events are stale once the score or its context changes,
   # and Edit mode doesn't play. (The first inputs have nothing to compare.)

@@ -407,5 +407,7 @@ Each PR keeps a one-part grand score working exactly as today.
   saved: a Mixer popover in Play mode, a row per part with mute, solo and
   volume (15a-1: the mix in the table and engine; 15a-2: the Mixer
   itself). 15b: "Hear as" per part, with an All parts row; the
-  "Hear all parts as" picker stays in view as the same setting. Next:
-  15c, splitting `transport.ex` (572 lines) in a refactor PR of its own.
+  "Hear all parts as" picker stays in view as the same setting. 15c (a
+  refactor of its own): the transport's bounds and cursor move to
+  `TransportBounds`, taking `transport.ex` from 572 to 511 lines (the rest
+  is mostly its colocated hook). PR 15 is then complete.
