@@ -2,8 +2,8 @@ defmodule DrawMusicWeb.Palette.PlayControls do
   @moduledoc """
   The palette's two rows in Play mode: the transport (rewind, skip back
   and forward by a line of music or a measure, stop, play/pause, skip to
-  the end, loop), then the instrument to hear all parts as, and the
-  measures to play.
+  the end, loop), then the instrument to hear all parts as and the Mixer
+  (`DrawMusicWeb.Editor.Mixer`), and the measures to play.
   """
 
   use Phoenix.Component
@@ -13,16 +13,14 @@ defmodule DrawMusicWeb.Palette.PlayControls do
 
   alias DrawMusic.Music.PlayRange
 
-  @doc "Play mode's two rows: the transport, then the instrument and the measures."
+  @doc "Play mode's two rows: the transport, then the Mixer and the measures."
   attr :playback, :atom, default: :idle, values: [:idle, :loading, :playing, :paused, :rewound]
   attr :loop?, :boolean, default: false
   attr :lines?, :boolean, default: true, doc: "whether the score has lines of music to skip by"
   attr :instrument_name, :string, default: "the instrument", doc: "named while it loads"
-  attr :hear_as, :integer, default: nil, doc: "GM program every part plays on; nil: each its own"
-  attr :instrument_options, :list, default: [], doc: "grouped select options (LibraryComponents)"
   attr :range, PlayRange, default: nil, doc: "the bounds being played (none: no measure lists)"
   attr :target, :any, default: nil, doc: "the component the controls' events go to"
-  slot :mixer, doc: "the Mixer, beside the instrument picker"
+  slot :mixer, doc: "the Mixer (with its Hear all parts as picker), under the transport"
   @spec play_controls(map()) :: Phoenix.LiveView.Rendered.t()
   def play_controls(assigns) do
     ~H"""
@@ -38,11 +36,6 @@ defmodule DrawMusicWeb.Palette.PlayControls do
            up with the strip's and the score's. --%>
       <div class="col-start-1 row-start-2 flex min-w-0 flex-nowrap items-center justify-between gap-3">
         <div class="flex min-w-0 items-center gap-2">
-          <.instrument_picker
-            hear_as={@hear_as}
-            instrument_options={@instrument_options}
-            target={@target}
-          />
           {render_slot(@mixer)}
         </div>
         <.measure_range
@@ -77,36 +70,6 @@ defmodule DrawMusicWeb.Palette.PlayControls do
         <rect :if={@bar} x={6 * @count + 2} y="1" width="2" height="10" />
       </g>
     </svg>
-    """
-  end
-
-  attr :hear_as, :integer, required: true
-  attr :instrument_options, :list, required: true
-  attr :target, :any, required: true
-  # Hear all parts as: each part's own instrument, or one for every part,
-  # to listen with; the parts keep their own.
-  defp instrument_picker(assigns) do
-    ~H"""
-    <%!-- The picker gives way first when the row is short of room, so the
-         row never runs past the palette's right edge. --%>
-    <div class="flex min-w-0 shrink flex-nowrap items-center gap-2">
-      <form
-        id="playback-instrument-form"
-        phx-change="set_playback_instrument"
-        phx-target={@target}
-        class="w-52 min-w-28 shrink [&_.fieldset]:m-0 [&_.fieldset]:p-0"
-      >
-        <.input
-          id="playback-instrument"
-          type="select"
-          name="instrument"
-          value={@hear_as || "parts"}
-          options={[{"Each part's own", "parts"} | @instrument_options]}
-          aria-label="Hear all parts as"
-          class="select select-sm w-full"
-        />
-      </form>
-    </div>
     """
   end
 

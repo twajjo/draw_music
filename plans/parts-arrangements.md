@@ -406,4 +406,6 @@ Each PR keeps a one-part grand score working exactly as today.
   `plans/part-mixer-plan.md`. Listening controls for the session, never
   saved: a Mixer popover in Play mode, a row per part with mute, solo and
   volume (15a-1: the mix in the table and engine; 15a-2: the Mixer
-  itself). Next: 15b, "Hear as" per part, replacing "Hear all parts as".
+  itself). 15b: "Hear as" per part, with an All parts row; the
+  "Hear all parts as" picker stays in view as the same setting. Next:
+  15c, splitting `transport.ex` (572 lines) in a refactor PR of its own.

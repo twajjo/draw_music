@@ -6,16 +6,15 @@ defmodule DrawMusicWeb.Editor.Transport do
   of `audio.js`).
 
   It owns the playback state (idle, loading, playing, paused, rewound),
-  Loop, "Hear all parts as", the bounds Play plays and the play cursor.
-  It stays mounted in Edit mode, with nothing shown, so Loop and "Hear all
-  parts as" last until the editor is closed, and the drag tones sound on
-  the parts' instruments, which the hook loads.
+  Loop, the bounds Play plays and the play cursor. It stays mounted in
+  Edit mode, with nothing shown, so Loop lasts until the editor is closed,
+  and the drag tones sound on the parts' instruments, which the hook loads.
 
   ## Instruments
-  Each part plays on its own instrument. "Hear all parts as" (Play mode's
-  menu, for listening only, never saved) plays every part on one
-  instrument instead. The browser gets the table of which instrument each
-  part plays on (`DrawMusicWeb.Score.PartSounds`, `data-instruments`).
+  Each part plays on its own instrument, or the one the Mixer hears it as
+  (for listening only, never saved). The browser gets the table of which
+  instrument each part plays on (`DrawMusicWeb.Score.PartSounds`,
+  `data-instruments`).
 
   ## Bounds and cursor
   The bounds (`DrawMusic.Music.PlayRange`) are the part of the piece Play,
@@ -32,8 +31,8 @@ defmodule DrawMusicWeb.Editor.Transport do
     * Edit mode: stop;
     * a new selection while paused or rewound: stop, so Play starts the
       new bounds instead of resuming the old ones;
-    * a part's new instrument: playback uses it from the next Play (a new
-      score stops playback anyway).
+    * a part heard on a new instrument (the Mixer's Hear as): stop, so the
+      next Play uses it (a new score stops playback anyway).
 
   ## Inputs
     * `:id`: the component's id (required by LiveView).
@@ -43,7 +42,8 @@ defmodule DrawMusicWeb.Editor.Transport do
     * `:editor_mode`: `:edit` or `:play`.
     * `:lines?`: whether the layout has lines of music to skip by.
     * `:mix`: the Mixer's settings (`DrawMusicWeb.Score.Mix`), for the
-      score's parts: who sounds in Play, and how loud. The Mixer
+      score's parts: who sounds in Play, how loud, and on which
+      instrument. The Mixer
       (`DrawMusicWeb.Editor.Mixer`) sits in the play controls.
 
   ## Intents
@@ -61,14 +61,12 @@ defmodule DrawMusicWeb.Editor.Transport do
   alias DrawMusic.Music.{Playback, PlayRange, Session, TempoMap}
   alias DrawMusic.Samples
   alias DrawMusicWeb.Editor.{Intent, Mixer}
-  alias DrawMusicWeb.LibraryComponents
   alias DrawMusicWeb.Score.{Mix, PartSounds, PlaybackPayload}
 
   # The controls' events; Edit mode (the controls gone, their keys off)
   # ignores a stray one. The hook's reports (`playback_state`,
   # `playback_ended`) count in both modes: the instrument loads in Edit too.
-  @play_events ~w(play rewind skip stop to_end toggle_loop set_measures whole_piece
-                  set_playback_instrument)
+  @play_events ~w(play rewind skip stop to_end toggle_loop set_measures whole_piece)
 
   @impl true
   @spec handle_event(String.t(), map(), Phoenix.LiveView.Socket.t()) ::
@@ -139,22 +137,6 @@ defmodule DrawMusicWeb.Editor.Transport do
     end
   end
 
-  # "Hear all parts as" is for listening only: "parts" (each part's own),
-  # or a GM program for every part. It lasts until the editor is closed.
-  def handle_event("set_playback_instrument", %{"instrument" => value}, socket) do
-    case parse_hear_as(value) do
-      {:ok, hear_as} ->
-        {:noreply,
-         socket
-         |> stop_playback()
-         |> assign(:hear_as, hear_as)
-         |> assign_sounds()}
-
-      :error ->
-        {:noreply, socket}
-    end
-  end
-
   # ⏩ the start of the next measure, ⏩⏩ of the next line of music; with
   # dir "back", ⏪ and ⏪⏪ the start of this or the previous one, all inside
   # the bounds. Playing or paused, the hook knows where it is and jumps (it
@@ -222,10 +204,8 @@ defmodule DrawMusicWeb.Editor.Transport do
      assign(socket,
        playback: :idle,
        loop?: false,
-       hear_as: nil,
        mix: Mix.new(),
        sounds: nil,
-       instrument_options: LibraryComponents.instrument_options(),
        lines?: true,
        measures: nil,
        cursor: nil,
@@ -254,8 +234,6 @@ defmodule DrawMusicWeb.Editor.Transport do
         loop?={@loop?}
         lines?={@lines?}
         instrument_name={@sounds.default.name}
-        hear_as={@hear_as}
-        instrument_options={@instrument_options}
         range={@range}
         target={@myself}
       >
@@ -422,17 +400,23 @@ defmodule DrawMusicWeb.Editor.Transport do
 
   defp assign_range(socket), do: assign(socket, :range, nil)
 
-  # The parts' sounds, worked out again only when the parts, "Hear all parts
-  # as" or the mix change: each source looks at what is installed.
-  defp assign_sounds(%{assigns: %{score: score, hear_as: hear_as, mix: mix}} = socket) do
-    key = {score.parts, hear_as, mix}
+  # The parts' sounds, worked out again only when the parts or the mix
+  # change: each source looks at what is installed. A part heard on a new
+  # instrument stops playback: the engine keeps a part's instrument until
+  # the next Play.
+  defp assign_sounds(%{assigns: %{score: score, mix: mix}} = socket) do
+    key = {score.parts, mix}
 
     case socket.assigns do
       %{sounds_key: ^key} ->
         socket
 
-      _changed ->
-        assign(socket, sounds: PartSounds.for_score(score, hear_as, mix), sounds_key: key)
+      %{sounds: old} ->
+        sounds = PartSounds.for_score(score, mix)
+
+        socket
+        |> stop_if(old != nil and PartSounds.programs(old) != PartSounds.programs(sounds))
+        |> assign(sounds: sounds, sounds_key: key)
     end
   end
 
@@ -462,16 +446,6 @@ defmodule DrawMusicWeb.Editor.Transport do
   defp nothing_to_play(socket) do
     Intent.notify({:flash, :error, "Nothing to play here."})
     socket
-  end
-
-  # "parts": each part's own; a GM program: every part on it.
-  defp parse_hear_as("parts"), do: {:ok, nil}
-
-  defp parse_hear_as(value) do
-    case Integer.parse(to_string(value)) do
-      {program, ""} when program in 0..127 -> {:ok, program}
-      _invalid -> :error
-    end
   end
 
   defp parse_measure(value) do

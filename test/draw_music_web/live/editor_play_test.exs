@@ -4,8 +4,6 @@ defmodule DrawMusicWeb.EditorPlayTest do
   import Phoenix.LiveViewTest
   import DrawMusicWeb.EditorHelpers
 
-  alias DrawMusicWeb.LibraryComponents
-
   setup :register_and_log_in_user
 
   setup %{conn: conn} do
@@ -192,7 +190,7 @@ defmodule DrawMusicWeb.EditorPlayTest do
   end
 
   test "instruments that aren't installed are marked yellow in both pickers", %{view: view} do
-    assert has_element?(view, "#playback-instrument option.text-warning", "(not installed)")
+    assert has_element?(view, "#mixer-hear-as-picker option.text-warning", "(not installed)")
 
     view |> element("#palette-mode-edit") |> render_click()
     view |> element("#parts-button") |> render_click()
@@ -355,52 +353,6 @@ defmodule DrawMusicWeb.EditorPlayTest do
 
     transport(view, "playback_state", %{"state" => "ready"})
     assert has_element?(view, "#palette-play", "Play")
-  end
-
-  describe "Hear all parts as" do
-    # A saved, unchanged version, so the unsaved marker means something.
-    setup %{conn: conn, scope: scope} do
-      version = DrawMusic.LibraryFixtures.version_fixture(scope)
-      path = LibraryComponents.version_path(version.key.composition.id, version.key, 1)
-      {:ok, view, _html} = live(conn, path)
-      play_mode(view)
-      %{view: view}
-    end
-
-    defp assigns(view), do: :sys.get_state(view.pid).socket.assigns
-
-    defp hear_as(view, program) do
-      view
-      |> element("#playback-instrument-form")
-      |> render_change(%{"instrument" => to_string(program)})
-    end
-
-    test "starts on each part's own and changes only playback", %{view: view} do
-      assert has_element?(view, "#playback-instrument option[value=parts][selected]")
-
-      hear_as(view, 73)
-
-      assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
-      assert assigns(view).extras.instrument == 0
-      refute has_element?(view, "#dirty-marker")
-      # Hearing it is all: the parts' instruments are set in Parts.
-      refute has_element?(view, "#use-playback-instrument")
-      # The header still names what the version is for.
-      assert has_element?(view, "#version-arrangement", "For Acoustic Grand Piano")
-    end
-
-    test "survives switching to Edit and back", %{view: view} do
-      hear_as(view, 73)
-      view |> element("#palette-mode-edit") |> render_click()
-      view |> element("#palette-mode-play") |> render_click()
-
-      assert has_element?(view, "#playback-instrument option[value='73'][selected]")
-    end
-
-    test "an out-of-range program is ignored", %{view: view} do
-      transport(view, "set_playback_instrument", %{"instrument" => "128"})
-      assert has_element?(view, "#playback-instrument option[value=parts][selected]")
-    end
   end
 
   test "a fallback from the hook shows a notice naming the instrument", %{view: view} do

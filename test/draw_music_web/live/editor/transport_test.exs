@@ -181,22 +181,6 @@ defmodule DrawMusicWeb.Editor.TransportTest do
 
       assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
       assert has_element?(view, ~s(#transport[data-instruments*='"program":0']))
-      assert has_element?(view, "#playback-instrument option[value=parts][selected]")
-    end
-
-    test "hear all parts as one instrument, and back to each part's own", %{
-      conn: conn,
-      attrs: attrs
-    } do
-      view = host(conn, attrs)
-
-      hear_as(view, "40")
-      refute has_element?(view, ~s(#transport[data-instruments*='"program":73']))
-      assert has_element?(view, ~s(#transport[data-instruments*='"program":40']))
-      refute_receive {:component_sent, _score_change}
-
-      hear_as(view, "parts")
-      assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
     end
 
     test "the table follows a re-instrumented part", %{conn: conn, attrs: attrs, flute: flute} do
@@ -205,14 +189,6 @@ defmodule DrawMusicWeb.Editor.TransportTest do
 
       give(view, %{score: %{attrs.score | parts: [%{flute | instrument: 68}, piano]}})
       assert has_element?(view, ~s(#transport[data-instruments*='"program":68']))
-    end
-
-    test "a forged choice is ignored", %{conn: conn, attrs: attrs} do
-      view = host(conn, attrs)
-
-      hear_as(view, "200")
-      hear_as(view, "x")
-      assert has_element?(view, ~s(#transport[data-instruments*='"program":73']))
     end
 
     test "a fallback names its instrument", %{conn: conn, attrs: attrs} do
@@ -259,10 +235,6 @@ defmodule DrawMusicWeb.Editor.TransportTest do
   defp give(view, changes) do
     send(view.pid, {:host_attrs, changes})
     render(view)
-  end
-
-  defp hear_as(view, value) do
-    view |> element("#playback-instrument-form") |> render_change(%{"instrument" => value})
   end
 
   defp hook(view, event, params \\ %{}) do

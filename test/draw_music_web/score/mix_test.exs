@@ -12,7 +12,9 @@ defmodule DrawMusicWeb.Score.MixTest do
     mix = Mix.new()
 
     assert Mix.audible?(mix, flute.id)
-    assert Mix.part(mix, flute.id) == %PartMix{muted?: false, solo?: false, volume_percent: 100}
+
+    assert Mix.part(mix, flute.id) ==
+             %PartMix{muted?: false, solo?: false, volume_percent: 100, hear_as: nil}
   end
 
   test "a muted part is silent", %{flute: flute, piano: piano} do
@@ -53,5 +55,34 @@ defmodule DrawMusicWeb.Score.MixTest do
       |> Mix.for_parts([flute, piano])
 
     assert Mix.part(mix, piano.id).volume_percent == 40
+  end
+
+  describe "Hear as for all parts" do
+    test "each part's own until one is changed", %{flute: flute, piano: piano} do
+      assert Mix.hear_as(Mix.new(), [flute, piano]) == nil
+    end
+
+    test "one instrument for every part, then mixed once one differs", %{
+      flute: flute,
+      piano: piano
+    } do
+      mix = Mix.hear_all_as(Mix.new(), [flute, piano], 40)
+      assert Mix.part(mix, flute.id).hear_as == 40
+      assert Mix.hear_as(mix, [flute, piano]) == 40
+
+      mix = Mix.put(mix, piano.id, %{Mix.part(mix, piano.id) | hear_as: nil})
+      assert Mix.hear_as(mix, [flute, piano]) == :mixed
+    end
+
+    test "setting every part keeps their other settings", %{flute: flute, piano: piano} do
+      mix =
+        Mix.new()
+        |> Mix.put(flute.id, %PartMix{muted?: true})
+        |> Mix.hear_all_as([flute, piano], 40)
+        |> Mix.hear_all_as([flute, piano], nil)
+
+      assert Mix.part(mix, flute.id) == %PartMix{muted?: true}
+      assert Mix.hear_as(mix, [flute, piano]) == nil
+    end
   end
 end

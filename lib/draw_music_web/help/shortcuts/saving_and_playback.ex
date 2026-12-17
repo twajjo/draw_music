@@ -136,21 +136,14 @@ defmodule DrawMusicWeb.Help.Shortcuts.SavingAndPlayback do
         mouse: "play a MIDI keyboard (Play mode)",
         modes: @play,
         action:
-          "The keys only sound, on the instrument of the part chosen under Into part (or the one picked in Hear all parts as); nothing is written"
-      },
-      %Shortcut{
-        group: "Playback",
-        mouse: "Hear all parts as",
-        modes: @play,
-        action:
-          "Each part plays on its own instrument. Pick one instrument to hear every part on it, for listening only, until you pick Each part's own or close the score; the parts keep their own (set them with the Parts button)"
+          "The keys only sound, on the instrument of the part chosen under Into part (or the one the Mixer hears it as); nothing is written"
       },
       %Shortcut{
         group: "Playback",
         mouse: "Mixer",
         modes: @play,
         action:
-          "A row for each part: M mutes it, S solos it (only soloed parts sound), and the slider sets how loud it plays. Changes are heard within a moment, even while playing. For listening only, until you close the score; nothing is saved, and placing and MIDI keys still sound every part"
+          "A row for each part: M mutes it, S solos it (only soloed parts sound), the slider sets how loud it plays, and Hear as plays it on another instrument (Its own: back to the part's). All parts sets every part's Hear as, and shows Mixed when they differ; the picker beside the Mixer button is the same setting, always in view. Mute, solo and volume are heard within a moment, even while playing; a new Hear as stops playback, for the next Play. For listening only, until you close the score: nothing is saved, the parts keep their own instruments (set them with the Parts button), and placing and MIDI keys sound even a muted part, on the instrument Hear as picked"
       },
       %Shortcut{
         group: "Playback",

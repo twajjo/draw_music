@@ -18,8 +18,10 @@ saved, and exports ignore them.
   - **a "Hear as" menu** (15b).
 - **An "All parts" row** at the top of the popover (15b). Its "Hear as"
   sets every part's. It shows "Mixed" when the parts differ, and "Each
-  part's own" when none is set. It replaces the transport's "Hear all
-  parts as" menu, so the two can never conflict.
+  part's own" when none is set. The "Hear all parts as" picker under the
+  transport stays, always in view, as the same setting (it lives in the
+  Mixer component and sets the same thing), so the two can never
+  conflict. (Changed at review: removing it hid a quick control.)
 - **Who sounds:** a part sounds when it isn't muted and, if any part is
   soloed, it's one of them.
 - **What the controls affect:**
@@ -72,4 +74,5 @@ saved, and exports ignore them.
 - **15a:** the Mixer with mute, solo and volume; the table carries them,
   and the engine honours them in Play.
 - **15b:** "Hear as" per part and the All-parts row. The transport's
-  "Hear all parts as" menu goes, and the help is updated.
+  "Hear all parts as" menu moves into the Mixer component, as the All
+  parts setting in view, and the help is updated.
